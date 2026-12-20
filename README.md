@@ -55,7 +55,7 @@ npm run package:android  # 构建前端并同步到 Android 工程（APK 需 JDK
 大部分测试与编译已经放到 GitHub Actions（见 `.github/workflows/`）：
 
 - `ci.yml`：推送 / PR 时运行核心与 Web 测试、类型检查、Web 构建、一致性套件，以及 legacy Android 的 JVM 测试与 APK 构建（产物 `legacy-android-apk`）。
-- `package.yml`：在推送到 `main` / `v1`、打 `v*` 标签或手动触发时构建并上传 `web-dist`、`legacy-android-apk`、`android-debug-apk` 与 `windows-desktop`（NSIS/MSI 安装包）。
+- `package.yml`：在推送到 `main` / `v1`、打 `v*` 标签或手动触发时构建并上传 `web-dist`、`legacy-android-apk`、`android-debug-apk` 与 `windows-desktop`（NSIS 安装包）。
 - 配方要点见 `docs/packaging.md` 的「GitHub Actions CI」。
 
 Android 4.4 legacy 端独立测试与构建（需要 JDK 17、Android SDK `platforms;android-19` 与 `build-tools;34.0.0`，通过 `JAVA_HOME` / `ANDROID_HOME` 指定）：

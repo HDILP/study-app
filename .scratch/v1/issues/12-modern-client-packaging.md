@@ -12,4 +12,6 @@
 
 ## Comments
 
-- 2026-12-20：配置与共享前端完成（ticket/12 合并提交 `14b9850`）：`apps/desktop`（Tauri v2）与 `apps/mobile`（Capacitor 8 + android 工程）复用同一份 `apps/web` 构建产物与前端代码，详见 `docs/packaging.md`。沙箱无 Rust/Windows 工具链与 JDK 21/Android SDK 36，未实际生成 Windows 安装包和 Android APK，前两项保持未勾选，需在对应工具链环境验收。
+- 2026-12-20：配置与共享前端完成（ticket/12 合并提交 `14b9850`）：`apps/desktop`（Tauri v2）与 `apps/mobile`（Capacitor 8 + android 工程）复用同一份 `apps/web` 构建产物与前端代码，详见 `docs/packaging.md`。沙箱无 Rust/Windows 工具链与 JDK 21/Android SDK 36，前两项保持未勾选，需在对应工具链环境验收。
+
+- 2026-12-20：GitHub Actions 打包验证（commit `e5bd0e5`，Package run `50592578072`）：`Web dist`、`Legacy Android APK`、`Android APK (Capacitor)`（`android-debug-apk`）成功；`Windows desktop (Tauri)` 的 NSIS 安装程序已生成，但同一次构建中的 MSI 因中文产品名在 WiX code page 1252 下报 `LGHT0311` 失败。随后把 `bundle.targets` 改为仅 `nsis` 并更新工作流与文档（不再产出 MSI），等待新一轮 Package run 验证；真机安装与交互仍待人工验收。

@@ -35,7 +35,7 @@
 
 ### 前置
 
-- Windows 10/11（`bundle.targets` 为 `nsis` 和 `msi`，安装包需要在 Windows 主机上构建）。
+- Windows 10/11（`bundle.targets` 为 `nsis`，安装包需要在 Windows 主机上构建）。
 - Node.js 22 及以上，在仓库根目录执行过 `npm install`（工作区已把 `@tauri-apps/cli` 放在 `apps/desktop` 的 devDependencies）。
 - Rust 稳定工具链（`rustup`，含 `cargo`）以及 MSVC C++ 生成工具（Visual Studio Build Tools 的「使用 C++ 的桌面开发」）。
 - WebView2 Runtime（Windows 10/11 通常已自带）。
@@ -48,7 +48,8 @@ npm run package:desktop
 ```
 
 - `npm run package:desktop` 会调用 `apps/desktop` 的 `tauri build`；Tauri 先执行 `beforeBuildCommand` 构建 `apps/web/dist`，再编译 Rust 壳并生成安装包。
-- 产物位置：`apps/desktop/src-tauri/target/release/bundle/nsis/`（安装程序 .exe）与 `apps/desktop/src-tauri/target/release/bundle/msi/`（.msi）。可执行文件由 Cargo 输出为 `study-app-desktop.exe`，窗口标题为「复习」。
+- 产物位置：`apps/desktop/src-tauri/target/release/bundle/nsis/`（安装程序 .exe）。可执行文件由 Cargo 输出为 `study-app-desktop.exe`，窗口标题为「复习」。
+- 只构建 NSIS 是因为产品名为中文「复习」，WiX（MSI）在默认 code page 1252 下无法编码中文（`LGHT0311`）；NSIS 可以正常生成中文名称的安装程序。
 - 开发调试：
 
   ```bash
@@ -116,7 +117,7 @@ npm run package:android
 | `package.yml` | push 到 `main` / `v1`、`v*` 标签、手动 | `web` | `apps/web/dist` → `web-dist` |
 | `package.yml` | 同上 | `legacy-android` | Android 4.4 双签名 APK → `legacy-android-apk` |
 | `package.yml` | 同上 | `android-capacitor` | `npm run package:android` + `./gradlew assembleDebug` → `android-debug-apk` |
-| `package.yml` | 同上 | `windows-desktop` | `npm run package:desktop`（Tauri NSIS + MSI）→ `windows-desktop` |
+| `package.yml` | 同上 | `windows-desktop` | `npm run package:desktop`（Tauri NSIS）→ `windows-desktop` |
 
 - 工具链由 runner 准备：Node 22、JDK 17/21、Android SDK（`platforms;android-19` + `build-tools;34.0.0` 供 legacy 端；`platforms;android-36` + `build-tools;36.0.0` 供 Capacitor 端）、Windows runner 自带 MSVC 与 WebView2，Rust 稳定版由 `dtolnay/rust-toolchain` 安装。
 - `package.yml` 只上传调试 / 临时签名产物（legacy 端每次用构建脚本生成临时 keystore）；正式发布签名密钥不入库，需要在自己的构建中配置。
@@ -133,15 +134,15 @@ npm run package:android
 
 以下产物因沙箱缺少工具链**尚未验证**，不能视为已打包成功：
 
-- Windows：Rust 编译、Tauri `nsis` / `msi` 安装包生成、Windows 上实际启动与运行（沙箱为 Linux 且无 Rust）。
-- Android：Gradle 构建、APK 生成与签名、真机 / 模拟器安装运行（沙箱无 JDK 21 与 Android SDK 36）。
+- Windows：Tauri `nsis` 安装包已由 GitHub Actions（`windows-latest`）成功生成并上传 artifact；Windows 上安装、启动与交互尚未在真实设备验证。
+- Android：Capacitor 调试 APK 已由 GitHub Actions（`android-debug-apk`）成功构建；真机 / 模拟器安装运行与交互尚未验证。
 
 ## 人工验收步骤
 
 在具备工具链的机器上分别完成：
 
 1. Windows 桌面
-   - 在 Windows 主机执行 `npm install`、`npm run package:desktop`，确认 `target/release/bundle/nsis` 或 `msi` 下生成安装包。
+   - 在 Windows 主机执行 `npm install`、`npm run package:desktop`，确认 `target/release/bundle/nsis` 下生成安装包（或直接从 GitHub Actions `windows-desktop` artifact 下载）。
    - 安装并启动「复习」，确认窗口标题为「复习」、界面为中文。
    - 导入一个运行时 JSON 内容包 → 打开「作品」→ 进入「逐篇推进」→ 显示提示与答案 → 选择「记得」/「不记得」并确认队列继续推进。
 2. Android
