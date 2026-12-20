@@ -339,7 +339,7 @@ english/yybx1/u1/p001,take off,起飞；脱下
 npm run convert -- <输入目录> [输出文件]
 ```
 
-- 省略输出文件时，把运行时 JSON 打到标准输出。
+- 省略输出文件时，把运行时 JSON 打到标准输出。需要纯净的 stdout（例如重定向到文件）时用 `npm run --silent convert -- <输入目录>`，避免 npm 在标准输出打印脚本横幅。
 - 指定输出文件时写入该文件（UTF-8，带缩进的确定性 JSON 键顺序）。
 - 输入目录包含 `manifest.json`、`chinese/*.md`、`english/*.csv`；输出文件可直接在应用中导入。
 - 转换失败时向标准错误输出中文原因并以非零状态码退出，不写出半成品。
