@@ -41,6 +41,7 @@ export default function App() {
   const [pack, setPack] = useState<ContentPack | null>(() => loadContentPack());
   const [state, setState] = useState<LearningState>(() => loadLearningState());
   const [view, setView] = useState<View>({ kind: "due" });
+  const [dueScopeUnits, setDueScopeUnits] = useState<string[]>([]);
 
   const works = useMemo(() => (pack ? listWorks(pack) : []), [pack]);
 
@@ -54,6 +55,7 @@ export default function App() {
         setState(reconciled.state);
       }
       setPack(nextPack);
+      setDueScopeUnits([]);
       setView({ kind: "due" });
       return { ok: true };
     } catch (error) {
@@ -141,6 +143,8 @@ export default function App() {
             <DueReview
               pack={pack}
               state={state}
+              selectedUnits={dueScopeUnits}
+              onSelectedUnitsChange={setDueScopeUnits}
               onRate={handleRate}
               onOpenWorks={() => setView({ kind: "works" })}
             />
