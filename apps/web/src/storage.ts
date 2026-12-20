@@ -7,10 +7,19 @@ import {
   type ReviewRecord,
   type StudySettings,
 } from "@study-app/core";
+import {
+  DEFAULT_STUDY_SETTINGS,
+  normalizeStudySettings,
+  type ResolvedStudySettings,
+} from "./settings.ts";
 
 export const CONTENT_PACK_KEY = "study-app.pack";
 export const LEARNING_STATE_KEY = "study-app.state";
 export const SETTINGS_KEY = "study-app.settings";
+
+/** 兼容旧调用方/测试的别名：与 settings.ts 共用同一套默认值与类型。 */
+export type AppSettings = ResolvedStudySettings;
+export const DEFAULT_SETTINGS: ResolvedStudySettings = DEFAULT_STUDY_SETTINGS;
 
 /** 浏览器 localStorage 的最小接口，便于在 Node 测试里注入替身。 */
 export interface KeyValueStorage {
@@ -164,8 +173,33 @@ export function saveImportedSettings(
   if (!target) return;
   try {
     if (target.getItem(SETTINGS_KEY) === null) {
-      target.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      target.setItem(SETTINGS_KEY, JSON.stringify(normalizeStudySettings(settings)));
     }
+  } catch {
+    // 存储不可用（隐私模式、配额已满等）时忽略，不影响当前会话继续使用。
+  }
+}
+
+export function loadSettings(storage?: KeyValueStorage | null): ResolvedStudySettings {
+  const target = resolveStorage(storage);
+  if (!target) return DEFAULT_STUDY_SETTINGS;
+  try {
+    const raw = target.getItem(SETTINGS_KEY);
+    if (raw === null) return DEFAULT_STUDY_SETTINGS;
+    return normalizeStudySettings(JSON.parse(raw));
+  } catch {
+    return DEFAULT_STUDY_SETTINGS;
+  }
+}
+
+export function saveSettings(
+  settings: StudySettings | ResolvedStudySettings,
+  storage?: KeyValueStorage | null,
+): void {
+  const target = resolveStorage(storage);
+  if (!target) return;
+  try {
+    target.setItem(SETTINGS_KEY, JSON.stringify(normalizeStudySettings(settings)));
   } catch {
     // 存储不可用（隐私模式、配额已满等）时忽略，不影响当前会话继续使用。
   }

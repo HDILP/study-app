@@ -5,19 +5,31 @@ import {
   type LearningState,
   type Rating,
 } from "@study-app/core";
+import { MarkableAnswer } from "./MarkableAnswer";
 import { maskEnglishAnswer, maskSentence } from "./cloze";
-import { CueBody, cueLabel } from "./CueView";
+import { sentenceUnitIdForItem } from "./characterErrors";
+import { CueBody, answerLabel, cueLabel } from "./CueView";
 import { RATING_LABEL } from "./labels";
 
 interface SequentialWalkProps {
   pack: ContentPack;
   state: LearningState;
   workId: string;
+  errorMarkingEnabled: boolean;
   onRate: (unitId: string, rating: Rating) => void;
+  onToggleCharacterError: (sentenceUnitId: string, charIndex: number) => void;
   onExit: () => void;
 }
 
-export function SequentialWalk({ pack, state, workId, onRate, onExit }: SequentialWalkProps) {
+export function SequentialWalk({
+  pack,
+  state,
+  workId,
+  errorMarkingEnabled,
+  onRate,
+  onToggleCharacterError,
+  onExit,
+}: SequentialWalkProps) {
   const queue = useMemo(
     () => buildReviewQueue(pack, state, { workId }),
     [pack, state, workId],
@@ -41,7 +53,8 @@ export function SequentialWalk({ pack, state, workId, onRate, onExit }: Sequenti
   const shownRating = rating === null ? null : RATING_LABEL[rating];
   const revealed = shownRating !== null;
   const isLast = index + 1 >= total;
-  const isSentenceCloze = cue.kind !== "meaning";
+  const sentenceUnitId = sentenceUnitIdForItem(pack, item.unitId);
+  const canMarkErrors = rating === "wrong" && errorMarkingEnabled && sentenceUnitId !== null;
 
   function chooseRating(value: Rating) {
     if (revealed) return;
@@ -81,9 +94,18 @@ export function SequentialWalk({ pack, state, workId, onRate, onExit }: Sequenti
       </section>
 
       <section className={`cloze-card${revealed ? " revealed" : ""}`} aria-label="当前内容">
-        <p className="label">{revealed ? "答案" : isSentenceCloze ? "当前句 · 整句挖空" : "当前单词 · 挖空"}</p>
+        <p className="label">{revealed ? "答案" : answerLabel(cue)}</p>
         {revealed ? (
-          <p className="answer-text">{item.answer}</p>
+          canMarkErrors && sentenceUnitId ? (
+            <MarkableAnswer
+              text={item.answer}
+              sentenceUnitId={sentenceUnitId}
+              state={state}
+              onToggleCharacterError={onToggleCharacterError}
+            />
+          ) : (
+            <p className="answer-text">{item.answer}</p>
+          )
         ) : (
           <p className="cloze-text" aria-label="答案挖空">
             {cue.kind === "meaning" ? maskEnglishAnswer(item.answer) : maskSentence(item.answer)}
