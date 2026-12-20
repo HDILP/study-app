@@ -1,0 +1,2243 @@
+{
+  "schema": "study-app/conformance@1",
+  "suite": "content-pack",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "content-pack/valid/legacy-minimal",
+      "kind": "content-pack-valid",
+      "description": "最小旧格式内容包（无 kind、annotations、translation、vocabulary、migrations）可导入，kind 默认 poem，migrations 默认空数组",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "床前明月光，疑是地上霜。"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "id": "minimal",
+        "name": "最小内容包",
+        "version": "1.0.0",
+        "license": "CC0-1.0",
+        "migrations": [],
+        "works": [
+          {
+            "id": "chinese/bx1/u1/jing-ye-si",
+            "kind": "poem",
+            "sentenceCount": 2,
+            "vocabularyCount": 0
+          }
+        ],
+        "units": [
+          {
+            "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+            "kind": "sentence"
+          },
+          {
+            "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+            "kind": "sentence"
+          }
+        ]
+      }
+    },
+    {
+      "id": "content-pack/valid/extended-chinese-english",
+      "kind": "content-pack-valid",
+      "description": "包含注释、翻译、英语单词/短语和迁移表的完整内容包可导入；单元按确定性顺序列出",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "gaokao-2026",
+          "name": "高考复习包",
+          "version": "2026.1",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            },
+            "yybx1": {
+              "subject": "english",
+              "name": "人教版必修一"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            },
+            "yybx1/u1": {
+              "name": "Unit 1"
+            }
+          },
+          "migrations": [
+            {
+              "from": "chinese/bx0/",
+              "to": "chinese/bx1/"
+            }
+          ],
+          "works": [
+            {
+              "id": "shu-dao-nan",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "蜀道难",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "噫吁嚱，危乎高哉！",
+                  "annotations": [
+                    {
+                      "anchor": "s1.a1",
+                      "term": "噫吁嚱",
+                      "text": "惊叹声。"
+                    },
+                    {
+                      "anchor": "s1.a2",
+                      "term": "危",
+                      "text": "高。"
+                    }
+                  ],
+                  "translation": "啊呀呀，多么高峻！"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "蜀道之难，难于上青天。",
+                  "annotations": [
+                    {
+                      "anchor": "s2.a1",
+                      "term": "难于",
+                      "text": "比……还难。"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "words",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 单词",
+              "author": "人教版必修一",
+              "kind": "word-list",
+              "sentences": [],
+              "vocabulary": [
+                {
+                  "anchor": "w001",
+                  "term": "abandon",
+                  "phonetic": "/əˈbændən/",
+                  "pos": "v.",
+                  "meaning": "放弃；抛弃"
+                },
+                {
+                  "anchor": "w002",
+                  "term": "ability",
+                  "meaning": "能力；才能"
+                }
+              ]
+            },
+            {
+              "id": "phrases",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 短语",
+              "author": "人教版必修一",
+              "kind": "phrase-list",
+              "vocabulary": [
+                {
+                  "anchor": "p001",
+                  "term": "take off",
+                  "meaning": "起飞；脱下"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "id": "gaokao-2026",
+        "name": "高考复习包",
+        "version": "2026.1",
+        "license": "CC0-1.0",
+        "migrations": [
+          {
+            "from": "chinese/bx0/",
+            "to": "chinese/bx1/"
+          }
+        ],
+        "works": [
+          {
+            "id": "chinese/bx1/u1/shu-dao-nan",
+            "kind": "poem",
+            "sentenceCount": 2,
+            "vocabularyCount": 0
+          },
+          {
+            "id": "english/yybx1/u1/words",
+            "kind": "word-list",
+            "sentenceCount": 0,
+            "vocabularyCount": 2
+          },
+          {
+            "id": "english/yybx1/u1/phrases",
+            "kind": "phrase-list",
+            "sentenceCount": 0,
+            "vocabularyCount": 1
+          }
+        ],
+        "units": [
+          {
+            "unitId": "chinese/bx1/u1/shu-dao-nan/s1",
+            "kind": "sentence"
+          },
+          {
+            "unitId": "chinese/bx1/u1/shu-dao-nan/s1.a1",
+            "kind": "annotation"
+          },
+          {
+            "unitId": "chinese/bx1/u1/shu-dao-nan/s1.a2",
+            "kind": "annotation"
+          },
+          {
+            "unitId": "chinese/bx1/u1/shu-dao-nan/s1.t",
+            "kind": "translation"
+          },
+          {
+            "unitId": "chinese/bx1/u1/shu-dao-nan/s2",
+            "kind": "sentence"
+          },
+          {
+            "unitId": "chinese/bx1/u1/shu-dao-nan/s2.a1",
+            "kind": "annotation"
+          },
+          {
+            "unitId": "english/yybx1/u1/w001",
+            "kind": "word"
+          },
+          {
+            "unitId": "english/yybx1/u1/w002",
+            "kind": "word"
+          },
+          {
+            "unitId": "english/yybx1/u1/p001",
+            "kind": "phrase"
+          }
+        ]
+      }
+    },
+    {
+      "id": "content-pack/invalid/not-json",
+      "kind": "content-pack-invalid",
+      "description": "不是合法 JSON 时拒绝导入",
+      "input": {
+        "jsonText": "{ not json"
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/not-object",
+      "kind": "content-pack-invalid",
+      "description": "JSON 顶层不是对象时拒绝导入",
+      "input": {
+        "jsonText": "[]"
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/wrong-schema",
+      "kind": "content-pack-invalid",
+      "description": "schema 不是 study-app/pack@1",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@2",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "床前明月光，疑是地上霜。"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/missing-version",
+      "kind": "content-pack-invalid",
+      "description": "缺少必填的 version",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "床前明月光，疑是地上霜。"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/missing-author",
+      "kind": "content-pack-invalid",
+      "description": "作品缺少必填的 author",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "床前明月光，疑是地上霜。"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/empty-books",
+      "kind": "content-pack-invalid",
+      "description": "books 代号表为空",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {},
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "床前明月光，疑是地上霜。"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/units-unknown-book",
+      "kind": "content-pack-invalid",
+      "description": "units 键引用了不存在的教材",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx9/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "床前明月光，疑是地上霜。"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/work-unknown-book",
+      "kind": "content-pack-invalid",
+      "description": "作品引用了不存在的教材",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx9",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "床前明月光，疑是地上霜。"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/work-subject-mismatch",
+      "kind": "content-pack-invalid",
+      "description": "作品科目与教材科目不一致",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "words",
+              "subject": "english",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "word-list",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "床前明月光，疑是地上霜。"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ],
+              "vocabulary": [
+                {
+                  "anchor": "w001",
+                  "term": "x",
+                  "meaning": "y"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/work-unknown-unit",
+      "kind": "content-pack-invalid",
+      "description": "作品引用了不存在的单元",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u9",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "床前明月光，疑是地上霜。"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/chinese-empty-sentences",
+      "kind": "content-pack-invalid",
+      "description": "中文作品 sentences 为空数组",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": []
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/duplicate-sentence-anchor",
+      "kind": "content-pack-invalid",
+      "description": "同一作品内句子锚点重复",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "床前明月光，疑是地上霜。"
+                },
+                {
+                  "anchor": "s1",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/invalid-sentence-anchor",
+      "kind": "content-pack-invalid",
+      "description": "句子锚点包含大写字母",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "S1",
+                  "text": "床前明月光，疑是地上霜。"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/empty-sentence-text",
+      "kind": "content-pack-invalid",
+      "description": "句子 text 为空白",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "   "
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/annotation-anchor-mismatch",
+      "kind": "content-pack-invalid",
+      "description": "注释锚点前缀与所在句子不一致",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "床前明月光，疑是地上霜。",
+                  "annotations": [
+                    {
+                      "anchor": "s2.a1",
+                      "term": "床",
+                      "text": "床铺。"
+                    }
+                  ]
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/duplicate-annotation-anchor",
+      "kind": "content-pack-invalid",
+      "description": "同一作品内注释锚点重复",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "床前明月光，疑是地上霜。",
+                  "annotations": [
+                    {
+                      "anchor": "s1.a1",
+                      "term": "床",
+                      "text": "床铺。"
+                    },
+                    {
+                      "anchor": "s1.a1",
+                      "term": "前",
+                      "text": "前面。"
+                    }
+                  ]
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/empty-translation",
+      "kind": "content-pack-invalid",
+      "description": "翻译存在但为空字符串",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "床前明月光，疑是地上霜。",
+                  "translation": "   "
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/english-bad-kind",
+      "kind": "content-pack-invalid",
+      "description": "英语作品 kind 不是 word-list / phrase-list",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "gaokao-2026",
+          "name": "高考复习包",
+          "version": "2026.1",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            },
+            "yybx1": {
+              "subject": "english",
+              "name": "人教版必修一"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            },
+            "yybx1/u1": {
+              "name": "Unit 1"
+            }
+          },
+          "migrations": [
+            {
+              "from": "chinese/bx0/",
+              "to": "chinese/bx1/"
+            }
+          ],
+          "works": [
+            {
+              "id": "shu-dao-nan",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "蜀道难",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "噫吁嚱，危乎高哉！",
+                  "annotations": [
+                    {
+                      "anchor": "s1.a1",
+                      "term": "噫吁嚱",
+                      "text": "惊叹声。"
+                    },
+                    {
+                      "anchor": "s1.a2",
+                      "term": "危",
+                      "text": "高。"
+                    }
+                  ],
+                  "translation": "啊呀呀，多么高峻！"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "蜀道之难，难于上青天。",
+                  "annotations": [
+                    {
+                      "anchor": "s2.a1",
+                      "term": "难于",
+                      "text": "比……还难。"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "words",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 单词",
+              "author": "人教版必修一",
+              "kind": "poem",
+              "sentences": [],
+              "vocabulary": [
+                {
+                  "anchor": "w001",
+                  "term": "abandon",
+                  "phonetic": "/əˈbændən/",
+                  "pos": "v.",
+                  "meaning": "放弃；抛弃"
+                },
+                {
+                  "anchor": "w002",
+                  "term": "ability",
+                  "meaning": "能力；才能"
+                }
+              ]
+            },
+            {
+              "id": "phrases",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 短语",
+              "author": "人教版必修一",
+              "kind": "phrase-list",
+              "vocabulary": [
+                {
+                  "anchor": "p001",
+                  "term": "take off",
+                  "meaning": "起飞；脱下"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/english-slug-mismatch",
+      "kind": "content-pack-invalid",
+      "description": "word-list 作品 id 不是 words",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "gaokao-2026",
+          "name": "高考复习包",
+          "version": "2026.1",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            },
+            "yybx1": {
+              "subject": "english",
+              "name": "人教版必修一"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            },
+            "yybx1/u1": {
+              "name": "Unit 1"
+            }
+          },
+          "migrations": [
+            {
+              "from": "chinese/bx0/",
+              "to": "chinese/bx1/"
+            }
+          ],
+          "works": [
+            {
+              "id": "shu-dao-nan",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "蜀道难",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "噫吁嚱，危乎高哉！",
+                  "annotations": [
+                    {
+                      "anchor": "s1.a1",
+                      "term": "噫吁嚱",
+                      "text": "惊叹声。"
+                    },
+                    {
+                      "anchor": "s1.a2",
+                      "term": "危",
+                      "text": "高。"
+                    }
+                  ],
+                  "translation": "啊呀呀，多么高峻！"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "蜀道之难，难于上青天。",
+                  "annotations": [
+                    {
+                      "anchor": "s2.a1",
+                      "term": "难于",
+                      "text": "比……还难。"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "vocabulary",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 单词",
+              "author": "人教版必修一",
+              "kind": "word-list",
+              "sentences": [],
+              "vocabulary": [
+                {
+                  "anchor": "w001",
+                  "term": "abandon",
+                  "phonetic": "/əˈbændən/",
+                  "pos": "v.",
+                  "meaning": "放弃；抛弃"
+                },
+                {
+                  "anchor": "w002",
+                  "term": "ability",
+                  "meaning": "能力；才能"
+                }
+              ]
+            },
+            {
+              "id": "phrases",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 短语",
+              "author": "人教版必修一",
+              "kind": "phrase-list",
+              "vocabulary": [
+                {
+                  "anchor": "p001",
+                  "term": "take off",
+                  "meaning": "起飞；脱下"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/english-empty-vocabulary",
+      "kind": "content-pack-invalid",
+      "description": "英语作品 vocabulary 为空数组",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "gaokao-2026",
+          "name": "高考复习包",
+          "version": "2026.1",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            },
+            "yybx1": {
+              "subject": "english",
+              "name": "人教版必修一"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            },
+            "yybx1/u1": {
+              "name": "Unit 1"
+            }
+          },
+          "migrations": [
+            {
+              "from": "chinese/bx0/",
+              "to": "chinese/bx1/"
+            }
+          ],
+          "works": [
+            {
+              "id": "shu-dao-nan",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "蜀道难",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "噫吁嚱，危乎高哉！",
+                  "annotations": [
+                    {
+                      "anchor": "s1.a1",
+                      "term": "噫吁嚱",
+                      "text": "惊叹声。"
+                    },
+                    {
+                      "anchor": "s1.a2",
+                      "term": "危",
+                      "text": "高。"
+                    }
+                  ],
+                  "translation": "啊呀呀，多么高峻！"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "蜀道之难，难于上青天。",
+                  "annotations": [
+                    {
+                      "anchor": "s2.a1",
+                      "term": "难于",
+                      "text": "比……还难。"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "words",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 单词",
+              "author": "人教版必修一",
+              "kind": "word-list",
+              "sentences": [],
+              "vocabulary": []
+            },
+            {
+              "id": "phrases",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 短语",
+              "author": "人教版必修一",
+              "kind": "phrase-list",
+              "vocabulary": [
+                {
+                  "anchor": "p001",
+                  "term": "take off",
+                  "meaning": "起飞；脱下"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/english-anchor-prefix",
+      "kind": "content-pack-invalid",
+      "description": "word-list 词条锚点没有以 w 开头",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "gaokao-2026",
+          "name": "高考复习包",
+          "version": "2026.1",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            },
+            "yybx1": {
+              "subject": "english",
+              "name": "人教版必修一"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            },
+            "yybx1/u1": {
+              "name": "Unit 1"
+            }
+          },
+          "migrations": [
+            {
+              "from": "chinese/bx0/",
+              "to": "chinese/bx1/"
+            }
+          ],
+          "works": [
+            {
+              "id": "shu-dao-nan",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "蜀道难",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "噫吁嚱，危乎高哉！",
+                  "annotations": [
+                    {
+                      "anchor": "s1.a1",
+                      "term": "噫吁嚱",
+                      "text": "惊叹声。"
+                    },
+                    {
+                      "anchor": "s1.a2",
+                      "term": "危",
+                      "text": "高。"
+                    }
+                  ],
+                  "translation": "啊呀呀，多么高峻！"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "蜀道之难，难于上青天。",
+                  "annotations": [
+                    {
+                      "anchor": "s2.a1",
+                      "term": "难于",
+                      "text": "比……还难。"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "words",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 单词",
+              "author": "人教版必修一",
+              "kind": "word-list",
+              "sentences": [],
+              "vocabulary": [
+                {
+                  "anchor": "p001",
+                  "term": "abandon",
+                  "phonetic": "/əˈbændən/",
+                  "pos": "v.",
+                  "meaning": "放弃；抛弃"
+                },
+                {
+                  "anchor": "w002",
+                  "term": "ability",
+                  "meaning": "能力；才能"
+                }
+              ]
+            },
+            {
+              "id": "phrases",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 短语",
+              "author": "人教版必修一",
+              "kind": "phrase-list",
+              "vocabulary": [
+                {
+                  "anchor": "p001",
+                  "term": "take off",
+                  "meaning": "起飞；脱下"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/english-duplicate-anchor",
+      "kind": "content-pack-invalid",
+      "description": "英语作品内词条锚点重复",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "gaokao-2026",
+          "name": "高考复习包",
+          "version": "2026.1",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            },
+            "yybx1": {
+              "subject": "english",
+              "name": "人教版必修一"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            },
+            "yybx1/u1": {
+              "name": "Unit 1"
+            }
+          },
+          "migrations": [
+            {
+              "from": "chinese/bx0/",
+              "to": "chinese/bx1/"
+            }
+          ],
+          "works": [
+            {
+              "id": "shu-dao-nan",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "蜀道难",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "噫吁嚱，危乎高哉！",
+                  "annotations": [
+                    {
+                      "anchor": "s1.a1",
+                      "term": "噫吁嚱",
+                      "text": "惊叹声。"
+                    },
+                    {
+                      "anchor": "s1.a2",
+                      "term": "危",
+                      "text": "高。"
+                    }
+                  ],
+                  "translation": "啊呀呀，多么高峻！"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "蜀道之难，难于上青天。",
+                  "annotations": [
+                    {
+                      "anchor": "s2.a1",
+                      "term": "难于",
+                      "text": "比……还难。"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "words",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 单词",
+              "author": "人教版必修一",
+              "kind": "word-list",
+              "sentences": [],
+              "vocabulary": [
+                {
+                  "anchor": "w001",
+                  "term": "abandon",
+                  "phonetic": "/əˈbændən/",
+                  "pos": "v.",
+                  "meaning": "放弃；抛弃"
+                },
+                {
+                  "anchor": "w001",
+                  "term": "ability",
+                  "meaning": "能力；才能"
+                }
+              ]
+            },
+            {
+              "id": "phrases",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 短语",
+              "author": "人教版必修一",
+              "kind": "phrase-list",
+              "vocabulary": [
+                {
+                  "anchor": "p001",
+                  "term": "take off",
+                  "meaning": "起飞；脱下"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/english-nonempty-sentences",
+      "kind": "content-pack-invalid",
+      "description": "英语词表作品 sentences 非空",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "gaokao-2026",
+          "name": "高考复习包",
+          "version": "2026.1",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            },
+            "yybx1": {
+              "subject": "english",
+              "name": "人教版必修一"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            },
+            "yybx1/u1": {
+              "name": "Unit 1"
+            }
+          },
+          "migrations": [
+            {
+              "from": "chinese/bx0/",
+              "to": "chinese/bx1/"
+            }
+          ],
+          "works": [
+            {
+              "id": "shu-dao-nan",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "蜀道难",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "噫吁嚱，危乎高哉！",
+                  "annotations": [
+                    {
+                      "anchor": "s1.a1",
+                      "term": "噫吁嚱",
+                      "text": "惊叹声。"
+                    },
+                    {
+                      "anchor": "s1.a2",
+                      "term": "危",
+                      "text": "高。"
+                    }
+                  ],
+                  "translation": "啊呀呀，多么高峻！"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "蜀道之难，难于上青天。",
+                  "annotations": [
+                    {
+                      "anchor": "s2.a1",
+                      "term": "难于",
+                      "text": "比……还难。"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "words",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 单词",
+              "author": "人教版必修一",
+              "kind": "word-list",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "x"
+                }
+              ],
+              "vocabulary": [
+                {
+                  "anchor": "w001",
+                  "term": "abandon",
+                  "phonetic": "/əˈbændən/",
+                  "pos": "v.",
+                  "meaning": "放弃；抛弃"
+                },
+                {
+                  "anchor": "w002",
+                  "term": "ability",
+                  "meaning": "能力；才能"
+                }
+              ]
+            },
+            {
+              "id": "phrases",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 短语",
+              "author": "人教版必修一",
+              "kind": "phrase-list",
+              "vocabulary": [
+                {
+                  "anchor": "p001",
+                  "term": "take off",
+                  "meaning": "起飞；脱下"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/english-missing-meaning",
+      "kind": "content-pack-invalid",
+      "description": "英语词条缺少 meaning",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "gaokao-2026",
+          "name": "高考复习包",
+          "version": "2026.1",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            },
+            "yybx1": {
+              "subject": "english",
+              "name": "人教版必修一"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            },
+            "yybx1/u1": {
+              "name": "Unit 1"
+            }
+          },
+          "migrations": [
+            {
+              "from": "chinese/bx0/",
+              "to": "chinese/bx1/"
+            }
+          ],
+          "works": [
+            {
+              "id": "shu-dao-nan",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "蜀道难",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "噫吁嚱，危乎高哉！",
+                  "annotations": [
+                    {
+                      "anchor": "s1.a1",
+                      "term": "噫吁嚱",
+                      "text": "惊叹声。"
+                    },
+                    {
+                      "anchor": "s1.a2",
+                      "term": "危",
+                      "text": "高。"
+                    }
+                  ],
+                  "translation": "啊呀呀，多么高峻！"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "蜀道之难，难于上青天。",
+                  "annotations": [
+                    {
+                      "anchor": "s2.a1",
+                      "term": "难于",
+                      "text": "比……还难。"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "words",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 单词",
+              "author": "人教版必修一",
+              "kind": "word-list",
+              "sentences": [],
+              "vocabulary": [
+                {
+                  "anchor": "w001",
+                  "term": "abandon",
+                  "phonetic": "/əˈbændən/",
+                  "pos": "v."
+                },
+                {
+                  "anchor": "w002",
+                  "term": "ability",
+                  "meaning": "能力；才能"
+                }
+              ]
+            },
+            {
+              "id": "phrases",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 短语",
+              "author": "人教版必修一",
+              "kind": "phrase-list",
+              "vocabulary": [
+                {
+                  "anchor": "p001",
+                  "term": "take off",
+                  "meaning": "起飞；脱下"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/migrations-not-array",
+      "kind": "content-pack-invalid",
+      "description": "migrations 不是数组",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "gaokao-2026",
+          "name": "高考复习包",
+          "version": "2026.1",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            },
+            "yybx1": {
+              "subject": "english",
+              "name": "人教版必修一"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            },
+            "yybx1/u1": {
+              "name": "Unit 1"
+            }
+          },
+          "migrations": {},
+          "works": [
+            {
+              "id": "shu-dao-nan",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "蜀道难",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "噫吁嚱，危乎高哉！",
+                  "annotations": [
+                    {
+                      "anchor": "s1.a1",
+                      "term": "噫吁嚱",
+                      "text": "惊叹声。"
+                    },
+                    {
+                      "anchor": "s1.a2",
+                      "term": "危",
+                      "text": "高。"
+                    }
+                  ],
+                  "translation": "啊呀呀，多么高峻！"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "蜀道之难，难于上青天。",
+                  "annotations": [
+                    {
+                      "anchor": "s2.a1",
+                      "term": "难于",
+                      "text": "比……还难。"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "words",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 单词",
+              "author": "人教版必修一",
+              "kind": "word-list",
+              "sentences": [],
+              "vocabulary": [
+                {
+                  "anchor": "w001",
+                  "term": "abandon",
+                  "phonetic": "/əˈbændən/",
+                  "pos": "v.",
+                  "meaning": "放弃；抛弃"
+                },
+                {
+                  "anchor": "w002",
+                  "term": "ability",
+                  "meaning": "能力；才能"
+                }
+              ]
+            },
+            {
+              "id": "phrases",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 短语",
+              "author": "人教版必修一",
+              "kind": "phrase-list",
+              "vocabulary": [
+                {
+                  "anchor": "p001",
+                  "term": "take off",
+                  "meaning": "起飞；脱下"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/migrations-duplicate-from",
+      "kind": "content-pack-invalid",
+      "description": "迁移表 from 重复",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "gaokao-2026",
+          "name": "高考复习包",
+          "version": "2026.1",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            },
+            "yybx1": {
+              "subject": "english",
+              "name": "人教版必修一"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            },
+            "yybx1/u1": {
+              "name": "Unit 1"
+            }
+          },
+          "migrations": [
+            {
+              "from": "a/",
+              "to": "b/"
+            },
+            {
+              "from": "a/",
+              "to": "c/"
+            }
+          ],
+          "works": [
+            {
+              "id": "shu-dao-nan",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "蜀道难",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "噫吁嚱，危乎高哉！",
+                  "annotations": [
+                    {
+                      "anchor": "s1.a1",
+                      "term": "噫吁嚱",
+                      "text": "惊叹声。"
+                    },
+                    {
+                      "anchor": "s1.a2",
+                      "term": "危",
+                      "text": "高。"
+                    }
+                  ],
+                  "translation": "啊呀呀，多么高峻！"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "蜀道之难，难于上青天。",
+                  "annotations": [
+                    {
+                      "anchor": "s2.a1",
+                      "term": "难于",
+                      "text": "比……还难。"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "words",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 单词",
+              "author": "人教版必修一",
+              "kind": "word-list",
+              "sentences": [],
+              "vocabulary": [
+                {
+                  "anchor": "w001",
+                  "term": "abandon",
+                  "phonetic": "/əˈbændən/",
+                  "pos": "v.",
+                  "meaning": "放弃；抛弃"
+                },
+                {
+                  "anchor": "w002",
+                  "term": "ability",
+                  "meaning": "能力；才能"
+                }
+              ]
+            },
+            {
+              "id": "phrases",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 短语",
+              "author": "人教版必修一",
+              "kind": "phrase-list",
+              "vocabulary": [
+                {
+                  "anchor": "p001",
+                  "term": "take off",
+                  "meaning": "起飞；脱下"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "content-pack/invalid/migrations-missing-to",
+      "kind": "content-pack-invalid",
+      "description": "迁移项缺少 to",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "gaokao-2026",
+          "name": "高考复习包",
+          "version": "2026.1",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            },
+            "yybx1": {
+              "subject": "english",
+              "name": "人教版必修一"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            },
+            "yybx1/u1": {
+              "name": "Unit 1"
+            }
+          },
+          "migrations": [
+            {
+              "from": "a/"
+            }
+          ],
+          "works": [
+            {
+              "id": "shu-dao-nan",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "蜀道难",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "噫吁嚱，危乎高哉！",
+                  "annotations": [
+                    {
+                      "anchor": "s1.a1",
+                      "term": "噫吁嚱",
+                      "text": "惊叹声。"
+                    },
+                    {
+                      "anchor": "s1.a2",
+                      "term": "危",
+                      "text": "高。"
+                    }
+                  ],
+                  "translation": "啊呀呀，多么高峻！"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "蜀道之难，难于上青天。",
+                  "annotations": [
+                    {
+                      "anchor": "s2.a1",
+                      "term": "难于",
+                      "text": "比……还难。"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "words",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 单词",
+              "author": "人教版必修一",
+              "kind": "word-list",
+              "sentences": [],
+              "vocabulary": [
+                {
+                  "anchor": "w001",
+                  "term": "abandon",
+                  "phonetic": "/əˈbændən/",
+                  "pos": "v.",
+                  "meaning": "放弃；抛弃"
+                },
+                {
+                  "anchor": "w002",
+                  "term": "ability",
+                  "meaning": "能力；才能"
+                }
+              ]
+            },
+            {
+              "id": "phrases",
+              "subject": "english",
+              "book": "yybx1",
+              "unit": "u1",
+              "title": "Unit 1 短语",
+              "author": "人教版必修一",
+              "kind": "phrase-list",
+              "vocabulary": [
+                {
+                  "anchor": "p001",
+                  "term": "take off",
+                  "meaning": "起飞；脱下"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    }
+  ]
+}

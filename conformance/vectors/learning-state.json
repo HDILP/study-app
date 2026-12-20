@@ -1,0 +1,1772 @@
+{
+  "schema": "study-app/conformance@1",
+  "suite": "learning-state",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "learning-state/parse/valid/minimal",
+      "kind": "learning-state-parse",
+      "description": "最小学习状态文件可解析；缺省 characterErrors 归一为空数组，缺省 settings 返回 null",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "pack": {
+          "id": "minimal",
+          "version": "1.0.0"
+        },
+        "exportedAt": "2026-12-21T00:00:00.000Z",
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "characterErrors": []
+        },
+        "settings": null
+      }
+    },
+    {
+      "id": "learning-state/parse/valid/full-offset-character-errors-settings",
+      "kind": "learning-state-parse",
+      "description": "解析三种评分、带时区时间、错字记录与部分设置；时间规范化为 UTC，设置补全默认值",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T08:00:00+08:00",
+          "pack": {
+            "id": "gaokao-2026",
+            "version": "2026.1"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T11:00:00+08:00",
+              "rating": "remember"
+            },
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T11:05:00+08:00",
+              "rating": "wrong"
+            },
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+              "reviewedAt": "2026-12-20T11:10:00+08:00",
+              "rating": "forgot"
+            }
+          ],
+          "characterErrors": [
+            {
+              "sentenceUnitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "charIndex": 1,
+              "char": "前",
+              "markedAt": "2026-12-20T11:05:00+08:00"
+            }
+          ],
+          "settings": {
+            "examDate": "2026-06-07"
+          }
+        }
+      },
+      "expect": {
+        "pack": {
+          "id": "gaokao-2026",
+          "version": "2026.1"
+        },
+        "exportedAt": "2026-12-21T00:00:00.000Z",
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            },
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:05:00.000Z",
+              "rating": "wrong"
+            },
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+              "reviewedAt": "2026-12-20T03:10:00.000Z",
+              "rating": "forgot"
+            }
+          ],
+          "characterErrors": [
+            {
+              "sentenceUnitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "charIndex": 1,
+              "char": "前",
+              "markedAt": "2026-12-20T03:05:00.000Z"
+            }
+          ]
+        },
+        "settings": {
+          "examDate": "2026-06-07",
+          "dailyCap": 100,
+          "errorMarkingEnabled": true
+        }
+      }
+    },
+    {
+      "id": "learning-state/parse/valid/empty-reviews-and-explicit-settings",
+      "kind": "learning-state-parse",
+      "description": "reviews 允许为空数组；显式 settings 的三个字段原样解析；characterErrors 空数组允许出现",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [],
+          "characterErrors": [],
+          "settings": {
+            "examDate": null,
+            "dailyCap": 50,
+            "errorMarkingEnabled": false
+          }
+        }
+      },
+      "expect": {
+        "pack": {
+          "id": "minimal",
+          "version": "1.0.0"
+        },
+        "exportedAt": "2026-12-21T00:00:00.000Z",
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [],
+          "characterErrors": []
+        },
+        "settings": {
+          "examDate": null,
+          "dailyCap": 50,
+          "errorMarkingEnabled": false
+        }
+      }
+    },
+    {
+      "id": "learning-state/parse/valid/extra-fields-ignored",
+      "kind": "learning-state-parse",
+      "description": "忽略 schema 未定义的额外字段，不把它们带入解析结果",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0",
+            "name": "extra pack field"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember",
+              "source": "web"
+            }
+          ],
+          "note": "extra top-level field"
+        }
+      },
+      "expect": {
+        "pack": {
+          "id": "minimal",
+          "version": "1.0.0"
+        },
+        "exportedAt": "2026-12-21T00:00:00.000Z",
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "characterErrors": []
+        },
+        "settings": null
+      }
+    },
+    {
+      "id": "learning-state/invalid/not-json",
+      "kind": "learning-state-invalid",
+      "description": "不是合法 JSON",
+      "input": {
+        "jsonText": "{bad json"
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/not-object",
+      "kind": "learning-state-invalid",
+      "description": "顶层不是对象",
+      "input": {
+        "jsonText": "[]"
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/schema-wrong",
+      "kind": "learning-state-invalid",
+      "description": "schema 不是 study-app/learning-state@1",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@2",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/schema-missing",
+      "kind": "learning-state-invalid",
+      "description": "缺少 schema",
+      "input": {
+        "file": {
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/exportedAt-missing",
+      "kind": "learning-state-invalid",
+      "description": "缺少 exportedAt",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/exportedAt-date-only",
+      "kind": "learning-state-invalid",
+      "description": "exportedAt 只有日期",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/exportedAt-no-timezone",
+      "kind": "learning-state-invalid",
+      "description": "exportedAt 无时区",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/exportedAt-nonexistent-date",
+      "kind": "learning-state-invalid",
+      "description": "exportedAt 日期不存在",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-02-30T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/pack-missing",
+      "kind": "learning-state-invalid",
+      "description": "缺少 pack",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/pack-empty-id",
+      "kind": "learning-state-invalid",
+      "description": "pack.id 为空白字符串",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "  ",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/pack-version-missing",
+      "kind": "learning-state-invalid",
+      "description": "缺少 pack.version",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/reviews-missing",
+      "kind": "learning-state-invalid",
+      "description": "缺少 reviews",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          }
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/reviews-not-array",
+      "kind": "learning-state-invalid",
+      "description": "reviews 不是数组",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": {}
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/review-not-object",
+      "kind": "learning-state-invalid",
+      "description": "复习记录不是对象",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            "bad"
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/review-unitId-missing",
+      "kind": "learning-state-invalid",
+      "description": "复习记录缺少 unitId",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/review-unitId-empty",
+      "kind": "learning-state-invalid",
+      "description": "复习记录 unitId 为空白",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "  ",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/review-reviewedAt-bad",
+      "kind": "learning-state-invalid",
+      "description": "复习记录 reviewedAt 不是带时区 ISO 时间",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20 03:00",
+              "rating": "remember"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/review-reviewedAt-nonexistent",
+      "kind": "learning-state-invalid",
+      "description": "复习记录 reviewedAt 日期不存在",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-13-01T00:00:00.000Z",
+              "rating": "remember"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/review-rating-missing",
+      "kind": "learning-state-invalid",
+      "description": "复习记录缺少 rating",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/review-rating-unknown",
+      "kind": "learning-state-invalid",
+      "description": "评分不在 remember / forgot / wrong 枚举内",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "good"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/review-rating-hard",
+      "kind": "learning-state-invalid",
+      "description": "评分不能使用调度器术语 hard",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "hard"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/review-rating-case-sensitive",
+      "kind": "learning-state-invalid",
+      "description": "评分区分大小写",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "Remember"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/review-rating-not-string",
+      "kind": "learning-state-invalid",
+      "description": "评分不是字符串",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": 1
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/characterErrors-not-array",
+      "kind": "learning-state-invalid",
+      "description": "characterErrors 不是数组",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "characterErrors": {}
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/characterError-not-object",
+      "kind": "learning-state-invalid",
+      "description": "错字记录不是对象",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "characterErrors": [
+            "bad"
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/characterError-sentenceUnitId-missing",
+      "kind": "learning-state-invalid",
+      "description": "错字记录缺少 sentenceUnitId",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "characterErrors": [
+            {
+              "charIndex": 0,
+              "char": "床",
+              "markedAt": "2026-12-20T03:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/characterError-index-negative",
+      "kind": "learning-state-invalid",
+      "description": "错字下标为负",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "characterErrors": [
+            {
+              "sentenceUnitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "charIndex": -1,
+              "char": "床",
+              "markedAt": "2026-12-20T03:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/characterError-index-not-integer",
+      "kind": "learning-state-invalid",
+      "description": "错字下标不是整数",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "characterErrors": [
+            {
+              "sentenceUnitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "charIndex": 1.5,
+              "char": "前",
+              "markedAt": "2026-12-20T03:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/characterError-char-empty",
+      "kind": "learning-state-invalid",
+      "description": "错字记录 char 为空",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "characterErrors": [
+            {
+              "sentenceUnitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "charIndex": 0,
+              "char": "",
+              "markedAt": "2026-12-20T03:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/characterError-char-multiple",
+      "kind": "learning-state-invalid",
+      "description": "错字记录 char 多于一个字符",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "characterErrors": [
+            {
+              "sentenceUnitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "charIndex": 0,
+              "char": "床前",
+              "markedAt": "2026-12-20T03:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/characterError-markedAt-bad",
+      "kind": "learning-state-invalid",
+      "description": "错字记录 markedAt 不是合法时间",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "characterErrors": [
+            {
+              "sentenceUnitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "charIndex": 0,
+              "char": "床",
+              "markedAt": "昨天"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/settings-not-object",
+      "kind": "learning-state-invalid",
+      "description": "settings 不是对象",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "settings": "default"
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/settings-null",
+      "kind": "learning-state-invalid",
+      "description": "settings 为 null",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "settings": null
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/settings-examDate-bad-format",
+      "kind": "learning-state-invalid",
+      "description": "examDate 不是 YYYY-MM-DD",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "settings": {
+            "examDate": "2026/06/07"
+          }
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/settings-examDate-nonexistent",
+      "kind": "learning-state-invalid",
+      "description": "examDate 日期不存在",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "settings": {
+            "examDate": "2026-02-30"
+          }
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/settings-dailyCap-zero",
+      "kind": "learning-state-invalid",
+      "description": "dailyCap 为零",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "settings": {
+            "dailyCap": 0
+          }
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/settings-dailyCap-fraction",
+      "kind": "learning-state-invalid",
+      "description": "dailyCap 不是整数",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "settings": {
+            "dailyCap": 10.5
+          }
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/invalid/settings-errorMarkingEnabled-string",
+      "kind": "learning-state-invalid",
+      "description": "errorMarkingEnabled 不是布尔值",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "settings": {
+            "errorMarkingEnabled": "yes"
+          }
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/serialize/valid/minimal",
+      "kind": "learning-state-serialize",
+      "description": "序列化最小状态：不含 characterErrors 与 settings 字段",
+      "input": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": []
+        },
+        "pack": {
+          "id": "minimal",
+          "version": "1.0.0"
+        },
+        "options": {
+          "exportedAt": "2026-12-21T00:00:00.000Z"
+        }
+      },
+      "expect": {
+        "schema": "study-app/learning-state@1",
+        "exportedAt": "2026-12-21T00:00:00.000Z",
+        "pack": {
+          "id": "minimal",
+          "version": "1.0.0"
+        },
+        "reviews": []
+      }
+    },
+    {
+      "id": "learning-state/serialize/valid/full-normalizes-times-and-settings",
+      "kind": "learning-state-serialize",
+      "description": "序列化完整状态：时间规范化为 UTC，设置补全默认值",
+      "input": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T11:00:00+08:00",
+              "rating": "remember"
+            }
+          ],
+          "characterErrors": [
+            {
+              "sentenceUnitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "charIndex": 1,
+              "char": "前",
+              "markedAt": "2026-12-20T11:05:00+08:00"
+            }
+          ]
+        },
+        "pack": {
+          "id": "minimal",
+          "version": "1.0.0"
+        },
+        "options": {
+          "exportedAt": "2026-12-21T08:00:00+08:00",
+          "settings": {
+            "dailyCap": 50
+          }
+        }
+      },
+      "expect": {
+        "schema": "study-app/learning-state@1",
+        "exportedAt": "2026-12-21T00:00:00.000Z",
+        "pack": {
+          "id": "minimal",
+          "version": "1.0.0"
+        },
+        "reviews": [
+          {
+            "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+            "reviewedAt": "2026-12-20T03:00:00.000Z",
+            "rating": "remember"
+          }
+        ],
+        "characterErrors": [
+          {
+            "sentenceUnitId": "chinese/bx1/u1/jing-ye-si/s1",
+            "charIndex": 1,
+            "char": "前",
+            "markedAt": "2026-12-20T03:05:00.000Z"
+          }
+        ],
+        "settings": {
+          "examDate": null,
+          "dailyCap": 50,
+          "errorMarkingEnabled": true
+        }
+      }
+    },
+    {
+      "id": "learning-state/serialize/valid/explicit-settings-preserved",
+      "kind": "learning-state-serialize",
+      "description": "序列化保留显式给出的全部设置字段",
+      "input": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": []
+        },
+        "pack": {
+          "id": "minimal",
+          "version": "1.0.0"
+        },
+        "options": {
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "settings": {
+            "examDate": "2026-06-07",
+            "dailyCap": 50,
+            "errorMarkingEnabled": false
+          }
+        }
+      },
+      "expect": {
+        "schema": "study-app/learning-state@1",
+        "exportedAt": "2026-12-21T00:00:00.000Z",
+        "pack": {
+          "id": "minimal",
+          "version": "1.0.0"
+        },
+        "reviews": [],
+        "settings": {
+          "examDate": "2026-06-07",
+          "dailyCap": 50,
+          "errorMarkingEnabled": false
+        }
+      }
+    },
+    {
+      "id": "learning-state/serialize/invalid/exportedAt-bad",
+      "kind": "learning-state-serialize-invalid",
+      "description": "序列化 exportedAt 非法时间时拒绝",
+      "input": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": []
+        },
+        "pack": {
+          "id": "minimal",
+          "version": "1.0.0"
+        },
+        "options": {
+          "exportedAt": "2026-12-21"
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/serialize/invalid/dailyCap-zero",
+      "kind": "learning-state-serialize-invalid",
+      "description": "序列化 settings.dailyCap 为零时拒绝",
+      "input": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": []
+        },
+        "pack": {
+          "id": "minimal",
+          "version": "1.0.0"
+        },
+        "options": {
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "settings": {
+            "dailyCap": 0
+          }
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/serialize/invalid/review-rating-unknown",
+      "kind": "learning-state-serialize-invalid",
+      "description": "序列化含未知评分的复习记录时拒绝",
+      "input": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "good"
+            }
+          ]
+        },
+        "pack": {
+          "id": "minimal",
+          "version": "1.0.0"
+        },
+        "options": {
+          "exportedAt": "2026-12-21T00:00:00.000Z"
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "learning-state/serialize/invalid/state-missing-reviews",
+      "kind": "learning-state-serialize-invalid",
+      "description": "序列化缺少 reviews 数组的状态时拒绝",
+      "input": {
+        "state": {
+          "schema": "study-app/state@1"
+        },
+        "pack": {
+          "id": "minimal",
+          "version": "1.0.0"
+        },
+        "options": {
+          "exportedAt": "2026-12-21T00:00:00.000Z"
+        }
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "review-record/append-remember-to-empty",
+      "kind": "record-review",
+      "description": "空状态记一次记得：追加一条复习记录，时间为 UTC ISO，不修改输入",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "床前明月光，疑是地上霜。"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        },
+        "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+        "rating": "remember",
+        "reviewedAt": "2026-12-20T03:00:00.000Z"
+      },
+      "expect": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "characterErrors": []
+        },
+        "inputUnchanged": true
+      }
+    },
+    {
+      "id": "review-record/append-forgot-normalizes-time",
+      "kind": "record-review",
+      "description": "不仅记得：记录 forgot 评分并把带时区时间规范化为 UTC",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "床前明月光，疑是地上霜。"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        },
+        "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+        "rating": "forgot",
+        "reviewedAt": "2026-12-20T11:00:00+08:00"
+      },
+      "expect": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "forgot"
+            }
+          ],
+          "characterErrors": []
+        },
+        "inputUnchanged": true
+      }
+    },
+    {
+      "id": "review-record/append-wrong-preserves-existing",
+      "kind": "record-review",
+      "description": "记录答错评分追加到已有复习记录与错字记录之后，保留原记录并返回新状态",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "床前明月光，疑是地上霜。"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        },
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "characterErrors": [
+            {
+              "sentenceUnitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "charIndex": 1,
+              "char": "前",
+              "markedAt": "2026-12-20T03:00:00.000Z"
+            }
+          ]
+        },
+        "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+        "rating": "wrong",
+        "reviewedAt": "2026-12-20T04:00:00.000Z"
+      },
+      "expect": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-12-20T03:00:00.000Z",
+              "rating": "remember"
+            },
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+              "reviewedAt": "2026-12-20T04:00:00.000Z",
+              "rating": "wrong"
+            }
+          ],
+          "characterErrors": [
+            {
+              "sentenceUnitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "charIndex": 1,
+              "char": "前",
+              "markedAt": "2026-12-20T03:00:00.000Z"
+            }
+          ]
+        },
+        "inputUnchanged": true
+      }
+    },
+    {
+      "id": "review-record/invalid/unknown-rating",
+      "kind": "record-review-invalid",
+      "description": "未知评分被拒绝",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "床前明月光，疑是地上霜。"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        },
+        "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+        "rating": "good",
+        "reviewedAt": "2026-12-20T03:00:00.000Z"
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "review-record/invalid/unknown-unit",
+      "kind": "record-review-invalid",
+      "description": "不存在的复习单元被拒绝",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "床前明月光，疑是地上霜。"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        },
+        "unitId": "chinese/bx1/u1/jing-ye-si/s9",
+        "rating": "remember",
+        "reviewedAt": "2026-12-20T03:00:00.000Z"
+      },
+      "expect": {
+        "error": true
+      }
+    },
+    {
+      "id": "review-record/invalid/invalid-timestamp",
+      "kind": "record-review-invalid",
+      "description": "无效时间戳被拒绝",
+      "input": {
+        "pack": {
+          "schema": "study-app/pack@1",
+          "id": "minimal",
+          "name": "最小内容包",
+          "version": "1.0.0",
+          "license": "CC0-1.0",
+          "books": {
+            "bx1": {
+              "subject": "chinese",
+              "name": "统编版必修上册"
+            }
+          },
+          "units": {
+            "bx1/u1": {
+              "name": "第一单元"
+            }
+          },
+          "works": [
+            {
+              "id": "jing-ye-si",
+              "subject": "chinese",
+              "book": "bx1",
+              "unit": "u1",
+              "title": "静夜思",
+              "author": "李白",
+              "kind": "poem",
+              "sentences": [
+                {
+                  "anchor": "s1",
+                  "text": "床前明月光，疑是地上霜。"
+                },
+                {
+                  "anchor": "s2",
+                  "text": "举头望明月，低头思故乡。"
+                }
+              ]
+            }
+          ]
+        },
+        "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+        "rating": "remember",
+        "reviewedAt": "not-a-time"
+      },
+      "expect": {
+        "error": true
+      }
+    }
+  ]
+}
