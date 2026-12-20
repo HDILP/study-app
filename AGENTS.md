@@ -2,6 +2,11 @@
 
 Guidance for AI coding agents working in this repository.
 
+## Project
+
+TypeScript workspace: `packages/core` is the core library; `apps/web` is the React + Vite UI.
+Run commands (`npm test`, `npm run typecheck`, `npm run build`, `npm run dev`), the runtime content pack format, and the current state are documented in `README.md`.
+
 ## Agent skills
 
 ### Issue tracker
