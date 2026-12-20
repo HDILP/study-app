@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""校验 legacy-android/schema.sql：SQLite 3.7.11 语法子集检查 + 执行与 CRUD 冒烟。"""
+import re
+import sqlite3
+import sys
+
+FORBIDDEN = [
+    (r"\bWITHOUT\s+ROWID\b", "WITHOUT ROWID"),
+    (r"\bON\s+CONFLICT\b", "ON CONFLICT / UPSERT"),
+    (r"\bDO\s+UPDATE\b", "DO UPDATE"),
+    (r"\bDO\s+NOTHING\b", "DO NOTHING"),
+    (r"\bRETURNING\b", "RETURNING"),
+    (r"\bWITH\b", "CTE / WITH"),
+    (r"\bOVER\s*\(", "window function"),
+    (r"\bPARTITION\s+BY\b", "window function"),
+    (r"\bjson_\w+", "JSON1"),
+    (r"\bJSON_EXTRACT\b", "JSON1"),
+    (r"\bGENERATED\b", "GENERATED column"),
+    (r"\bRENAME\s+COLUMN\b", "ALTER TABLE RENAME COLUMN"),
+    (r"\bSTRICT\b", "STRICT table"),
+    (r"\bLATERAL\b", "LATERAL"),
+    (r"\bFILTER\s*\(", "FILTER clause"),
+    (r"->>|->", "JSON operator"),
+    (r"\bUPSERT\b", "UPSERT"),
+    (r"\bTRUE\b|\bFALSE\b", "boolean literals (SQLite 3.23+)"),
+]
+
+
+def strip_comments(sql):
+    return "\n".join(line for line in sql.splitlines() if not line.strip().startswith("--"))
+
+
+def main():
+    if len(sys.argv) != 2:
+        print("usage: check_schema.py <schema.sql>", file=sys.stderr)
+        return 2
+    path = sys.argv[1]
+    with open(path, encoding="utf-8") as handle:
+        sql = handle.read()
+    body = strip_comments(sql)
+    for pattern, name in FORBIDDEN:
+        match = re.search(pattern, body, re.IGNORECASE)
+        if match:
+            print("FAIL schema.sql 使用了 SQLite 3.7.11 不支持的语法：" + name + " -> " + match.group(0))
+            return 1
+    if re.search(r"CREATE\s+(UNIQUE\s+)?INDEX[^;]*\bWHERE\b", body, re.IGNORECASE):
+        print("FAIL schema.sql 使用了部分索引（partial index）")
+        return 1
+    if re.search(r"ALTER\s+TABLE", body, re.IGNORECASE):
+        print("FAIL schema.sql 使用了 ALTER TABLE")
+        return 1
+
+    conn = sqlite3.connect(":memory:")
+    conn.executescript(sql)
+    tables = {
+        row[0]
+        for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+    }
+    expected = {"meta", "books", "pack_units", "works", "units", "reviews", "character_errors"}
+    missing = expected - tables
+    if missing:
+        print("FAIL schema.sql 缺少表：" + ", ".join(sorted(missing)))
+        return 1
+    print("PASS schema.sql 语法子集检查（禁止特性扫描）")
+    print("PASS schema.sql 可在 SQLite 中执行并创建预期表")
+
+    cur = conn.cursor()
+    cur.execute("INSERT INTO meta(key, value) VALUES(?, ?)", ("pack.id", "gaokao-2026"))
+    cur.execute("INSERT OR REPLACE INTO meta(key, value) VALUES(?, ?)", ("pack.id", "gaokao-2026"))
+    cur.execute("UPDATE meta SET value = ? WHERE key = ?", ("2026.1", "pack.version"))
+    cur.execute("INSERT INTO books(book_code, subject, name) VALUES(?, ?, ?)", ("bx1", "chinese", "统编版必修上册"))
+    cur.execute("INSERT INTO pack_units(unit_key, name) VALUES(?, ?)", ("bx1/u1", "第一单元"))
+    cur.execute(
+        "INSERT INTO works(work_id, slug, subject, book_code, unit_code, book_name, unit_name, title, author, kind, sort_order) "
+        "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ("chinese/bx1/u1/shu-dao-nan", "shu-dao-nan", "chinese", "bx1", "u1", "统编版必修上册", "第一单元", "蜀道难", "李白", "poem", 0),
+    )
+    cur.execute(
+        "INSERT INTO units(unit_id, work_id, kind, anchor, sort_order, prompt, answer, hint, sentence_unit_id) "
+        "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ("chinese/bx1/u1/shu-dao-nan/s1", "chinese/bx1/u1/shu-dao-nan", "sentence", "s1", 0, "噫吁嚱，危乎高哉！", "噫吁嚱，危乎高哉！", "蜀道难 李白", None),
+    )
+    cur.execute(
+        "INSERT INTO reviews(unit_id, reviewed_at, rating) VALUES(?, ?, ?)",
+        ("chinese/bx1/u1/shu-dao-nan/s1", "2026-12-20T03:00:00.000Z", "remember"),
+    )
+    cur.execute(
+        "INSERT INTO character_errors(sentence_unit_id, char_index, char, marked_at) VALUES(?, ?, ?, ?)",
+        ("chinese/bx1/u1/shu-dao-nan/s1", 1, "吁", "2026-12-20T03:05:00.000Z"),
+    )
+    cur.execute("INSERT OR REPLACE INTO character_errors(sentence_unit_id, char_index, char, marked_at) VALUES(?, ?, ?, ?)",
+                ("chinese/bx1/u1/shu-dao-nan/s1", 1, "吁", "2026-12-20T03:06:00.000Z"))
+    row = cur.execute("SELECT value FROM meta WHERE key = ?", ("pack.id",)).fetchone()
+    assert row[0] == "gaokao-2026", row
+    row = cur.execute("SELECT COUNT(*) FROM reviews WHERE unit_id = ?", ("chinese/bx1/u1/shu-dao-nan/s1",)).fetchone()
+    assert row[0] == 1, row
+    rows = cur.execute("SELECT unit_id FROM units ORDER BY sort_order LIMIT 1").fetchall()
+    assert rows[0][0] == "chinese/bx1/u1/shu-dao-nan/s1", rows
+    conn.commit()
+    cur.execute("DELETE FROM reviews WHERE unit_id = ?", ("chinese/bx1/u1/shu-dao-nan/s1",))
+    conn.commit()
+    row = cur.execute("SELECT COUNT(*) FROM reviews").fetchone()
+    assert row[0] == 0, row
+    print("PASS schema.sql 基本 CRUD、INSERT OR REPLACE、ORDER BY/LIMIT 与事务冒烟通过")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

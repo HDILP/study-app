@@ -1,0 +1,317 @@
+package com.studyapp.legacy;
+
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
+
+import com.studyapp.legacy.core.ContentPack;
+import com.studyapp.legacy.core.LearningStateFile;
+import com.studyapp.legacy.core.LearningStateFile.CharacterError;
+import com.studyapp.legacy.core.ResolvedUnit;
+import com.studyapp.legacy.core.Schema;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/** SQLite 存储；SQL 限定在 SQLite 3.7.11（Android 4.4）支持的语法子集内。 */
+public class LegacyDatabase extends SQLiteOpenHelper {
+    private static final String DB_NAME = "legacy-study.db";
+    private static final int DB_VERSION = 1;
+
+    private static final String KEY_PACK_ID = "pack.id";
+    private static final String KEY_PACK_JSON = "pack.json";
+    private static final String KEY_SETTINGS_PRESENT = "settings.present";
+
+    public LegacyDatabase(Context context) {
+        super(context, DB_NAME, null, DB_VERSION);
+    }
+
+    @Override
+    public void onCreate(SQLiteDatabase db) {
+        String[] statements = Schema.statements();
+        for (int i = 0; i < statements.length; i++) {
+            db.execSQL(statements[i]);
+        }
+    }
+
+    @Override
+    public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        // 第一版数据库没有历史升级路径。
+    }
+
+    public void replacePack(ContentPack pack) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.delete("works", null, null);
+            db.delete("units", null, null);
+            db.delete("books", null, null);
+            db.delete("pack_units", null, null);
+            deleteMeta(db, KEY_PACK_ID);
+            deleteMeta(db, "pack.name");
+            deleteMeta(db, "pack.version");
+            deleteMeta(db, "pack.license");
+            deleteMeta(db, KEY_PACK_JSON);
+
+            putMeta(db, KEY_PACK_ID, pack.id);
+            putMeta(db, "pack.name", pack.name);
+            putMeta(db, "pack.version", pack.version);
+            putMeta(db, "pack.license", pack.license);
+            putMeta(db, KEY_PACK_JSON, ContentPack.serialize(pack));
+
+            for (Map.Entry<String, ContentPack.Book> entry : pack.books.entrySet()) {
+                ContentValues values = new ContentValues();
+                values.put("book_code", entry.getKey());
+                values.put("subject", entry.getValue().subject);
+                values.put("name", entry.getValue().name);
+                db.insertOrThrow("books", null, values);
+            }
+            for (Map.Entry<String, ContentPack.UnitInfo> entry : pack.units.entrySet()) {
+                ContentValues values = new ContentValues();
+                values.put("unit_key", entry.getKey());
+                values.put("name", entry.getValue().name);
+                db.insertOrThrow("pack_units", null, values);
+            }
+
+            int workOrder = 0;
+            for (ContentPack.Work work : pack.works) {
+                ContentPack.Book bookInfo = pack.books.get(work.book);
+                ContentPack.UnitInfo unitInfo = pack.units.get(work.book + "/" + work.unit);
+                ContentValues values = new ContentValues();
+                values.put("work_id", work.id);
+                values.put("slug", work.slug);
+                values.put("subject", work.subject);
+                values.put("book_code", work.book);
+                values.put("unit_code", work.unit);
+                values.put("book_name", bookInfo == null || bookInfo.name == null ? work.book : bookInfo.name);
+                values.put("unit_name", unitInfo == null || unitInfo.name == null ? work.unit : unitInfo.name);
+                values.put("title", work.title);
+                values.put("author", work.author);
+                values.put("kind", work.kind);
+                values.put("sort_order", workOrder);
+                db.insertOrThrow("works", null, values);
+                workOrder++;
+            }
+
+            int unitOrder = 0;
+            for (ResolvedUnit unit : ContentPack.listUnits(pack)) {
+                ContentValues values = new ContentValues();
+                values.put("unit_id", unit.unitId);
+                values.put("work_id", unit.workId);
+                values.put("kind", unit.kind);
+                values.put("anchor", unit.anchor);
+                values.put("sort_order", unitOrder);
+                values.put("prompt", unit.prompt);
+                values.put("answer", unit.answer);
+                if (unit.hint != null) {
+                    values.put("hint", unit.hint);
+                } else {
+                    values.putNull("hint");
+                }
+                if (unit.sentenceUnitId != null) {
+                    values.put("sentence_unit_id", unit.sentenceUnitId);
+                } else {
+                    values.putNull("sentence_unit_id");
+                }
+                db.insertOrThrow("units", null, values);
+                unitOrder++;
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    public void importState(LearningStateFile file) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            for (LearningStateFile.Review review : file.reviews) {
+                if (!reviewExists(db, review.unitId, review.reviewedAt)) {
+                    ContentValues values = new ContentValues();
+                    values.put("unit_id", review.unitId);
+                    values.put("reviewed_at", review.reviewedAt);
+                    values.put("rating", review.rating);
+                    db.insertOrThrow("reviews", null, values);
+                }
+            }
+            if (file.characterErrors != null) {
+                for (LearningStateFile.CharacterError error : file.characterErrors) {
+                    String existing = existingMarkedAt(db, error.sentenceUnitId, error.charIndex);
+                    if (existing == null || error.markedAt.compareTo(existing) < 0) {
+                        db.execSQL(
+                            "INSERT OR REPLACE INTO character_errors(sentence_unit_id, char_index, char, marked_at) VALUES(?, ?, ?, ?)",
+                            new Object[] {
+                                error.sentenceUnitId,
+                                Integer.valueOf(error.charIndex),
+                                error.character,
+                                error.markedAt,
+                            });
+                    }
+                }
+            }
+            if (file.settings != null) {
+                putMeta(db, KEY_SETTINGS_PRESENT, "1");
+                putMeta(db, "settings.examDate", file.settings.examDate == null ? "" : file.settings.examDate);
+                putMeta(db, "settings.dailyCap", String.valueOf(file.settings.dailyCap));
+                putMeta(db, "settings.errorMarkingEnabled", file.settings.errorMarkingEnabled ? "1" : "0");
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    private boolean reviewExists(SQLiteDatabase db, String unitId, String reviewedAt) {
+        Cursor cursor = db.rawQuery(
+            "SELECT COUNT(*) FROM reviews WHERE unit_id = ? AND reviewed_at = ?",
+            new String[] { unitId, reviewedAt });
+        try {
+            return cursor.moveToFirst() && cursor.getLong(0) > 0L;
+        } finally {
+            cursor.close();
+        }
+    }
+
+    private String existingMarkedAt(SQLiteDatabase db, String sentenceUnitId, int charIndex) {
+        Cursor cursor = db.rawQuery(
+            "SELECT marked_at FROM character_errors WHERE sentence_unit_id = ? AND char_index = ?",
+            new String[] { sentenceUnitId, String.valueOf(charIndex) });
+        try {
+            return cursor.moveToFirst() ? cursor.getString(0) : null;
+        } finally {
+            cursor.close();
+        }
+    }
+
+    public String getMetaValue(String key) {
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor cursor = db.rawQuery("SELECT value FROM meta WHERE key = ?", new String[] { key });
+        try {
+            return cursor.moveToFirst() ? cursor.getString(0) : null;
+        } finally {
+            cursor.close();
+        }
+    }
+
+    private void putMeta(SQLiteDatabase db, String key, String value) {
+        db.execSQL("INSERT OR REPLACE INTO meta(key, value) VALUES(?, ?)", new Object[] { key, value });
+    }
+
+    private void deleteMeta(SQLiteDatabase db, String key) {
+        db.execSQL("DELETE FROM meta WHERE key = ?", new Object[] { key });
+    }
+
+    public int countRows(String table) {
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor cursor = db.rawQuery("SELECT COUNT(*) FROM " + table, null);
+        try {
+            return cursor.moveToFirst() ? cursor.getInt(0) : 0;
+        } finally {
+            cursor.close();
+        }
+    }
+
+    public String getWorksSummaryText() {
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor cursor = db.rawQuery(
+            "SELECT title, author, kind, book_name, unit_name FROM works ORDER BY sort_order",
+            null);
+        StringBuilder builder = new StringBuilder();
+        try {
+            while (cursor.moveToNext()) {
+                if (builder.length() > 0) {
+                    builder.append('\n');
+                }
+                builder.append("• ").append(cursor.getString(0))
+                    .append(" — ").append(cursor.getString(1))
+                    .append("（").append(cursor.getString(2)).append("）\n  ")
+                    .append(cursor.getString(3)).append(" / ").append(cursor.getString(4));
+            }
+        } finally {
+            cursor.close();
+        }
+        return builder.toString();
+    }
+
+    public List<LearningStateFile.Review> listReviews() {
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor cursor = db.rawQuery("SELECT unit_id, reviewed_at, rating FROM reviews ORDER BY id", null);
+        List<LearningStateFile.Review> reviews = new ArrayList<LearningStateFile.Review>();
+        try {
+            while (cursor.moveToNext()) {
+                reviews.add(new LearningStateFile.Review(
+                    cursor.getString(0), cursor.getString(1), cursor.getString(2)));
+            }
+        } finally {
+            cursor.close();
+        }
+        return reviews;
+    }
+
+    public List<CharacterError> listCharacterErrors() {
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor cursor = db.rawQuery(
+            "SELECT sentence_unit_id, char_index, char, marked_at FROM character_errors ORDER BY sentence_unit_id, char_index",
+            null);
+        List<CharacterError> errors = new ArrayList<CharacterError>();
+        try {
+            while (cursor.moveToNext()) {
+                errors.add(new CharacterError(
+                    cursor.getString(0), cursor.getInt(1), cursor.getString(2), cursor.getString(3)));
+            }
+        } finally {
+            cursor.close();
+        }
+        return errors;
+    }
+
+    public LearningStateFile.Settings getSettings() {
+        if (!"1".equals(getMetaValue(KEY_SETTINGS_PRESENT))) {
+            return null;
+        }
+        LearningStateFile.Settings settings = new LearningStateFile.Settings();
+        String examDate = getMetaValue("settings.examDate");
+        settings.examDate = examDate == null || examDate.length() == 0 ? null : examDate;
+        String dailyCap = getMetaValue("settings.dailyCap");
+        if (dailyCap != null) {
+            try {
+                settings.dailyCap = Integer.parseInt(dailyCap);
+            } catch (NumberFormatException ignored) {
+                settings.dailyCap = 100;
+            }
+        }
+        String errorMarking = getMetaValue("settings.errorMarkingEnabled");
+        settings.errorMarkingEnabled = !"0".equals(errorMarking);
+        return settings;
+    }
+
+    public String getPackJson() {
+        return getMetaValue(KEY_PACK_JSON);
+    }
+
+    public String getFirstUnitPreview() {
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor cursor = db.rawQuery(
+            "SELECT unit_id, prompt, answer, hint FROM units ORDER BY sort_order LIMIT 1", null);
+        try {
+            if (!cursor.moveToFirst()) {
+                return null;
+            }
+            StringBuilder builder = new StringBuilder();
+            builder.append("首个复习单元：").append(cursor.getString(0)).append("\n");
+            builder.append("提示：").append(cursor.getString(1)).append("\n");
+            builder.append("答案：").append(cursor.getString(2));
+            String hint = cursor.getString(3);
+            if (hint != null) {
+                builder.append("\n上下文：").append(hint);
+            }
+            return builder.toString();
+        } finally {
+            cursor.close();
+        }
+    }
+}
