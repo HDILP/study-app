@@ -242,6 +242,35 @@ describe("到期复习队列", () => {
     expect(queue.pausedNew).toBe(false);
     expect(queue.backlog).toBe(0);
   });
+
+  it("积压回落到每日上限以内后恢复引入新单元", () => {
+    const manyPack = importContentPack(
+      createPackJson([
+        { anchor: "s1", text: "一" },
+        { anchor: "s2", text: "二" },
+        { anchor: "s3", text: "三" },
+        { anchor: "s4", text: "四" },
+      ]),
+    );
+    const id = (anchor: string) => `chinese/bx1/u1/jing-ye-si/${anchor}`;
+    let state = createEmptyState();
+    state = recordReview(manyPack, state, id("s1"), "remember", "2020-01-01T00:00:00.000Z");
+    state = recordReview(manyPack, state, id("s2"), "remember", "2020-01-02T00:00:00.000Z");
+    state = recordReview(manyPack, state, id("s3"), "remember", "2020-01-03T00:00:00.000Z");
+    const now = "2026-01-01T00:00:00.000Z";
+
+    const paused = buildReviewQueue(manyPack, state, { now, dailyCap: 2 });
+    expect(paused.pausedNew).toBe(true);
+    expect(paused.items.map((item) => item.unitId)).toEqual([id("s1"), id("s2")]);
+
+    let caughtUp = recordReview(manyPack, state, id("s1"), "remember", now);
+    caughtUp = recordReview(manyPack, caughtUp, id("s2"), "remember", now);
+    const resumed = buildReviewQueue(manyPack, caughtUp, { now, dailyCap: 2 });
+
+    expect(resumed.backlog).toBe(1);
+    expect(resumed.pausedNew).toBe(false);
+    expect(resumed.items.map((item) => item.unitId)).toEqual([id("s3"), id("s4")]);
+  });
 });
 
 describe("考试日期与目标留存率", () => {
@@ -258,6 +287,7 @@ describe("考试日期与目标留存率", () => {
   it("目标留存率默认 0.9，考前 30 天线性升到 0.97，考后回落，保留两位小数", () => {
     expect(desiredRetentionFor("2026-01-01T00:00:00.000Z")).toBe(0.9);
     expect(desiredRetentionFor("2026-06-01T00:00:00.000Z", "2026-06-01")).toBe(0.97);
+    expect(desiredRetentionFor("2026-05-01T00:00:00.000Z", "2026-06-01")).toBe(0.9);
     expect(desiredRetentionFor("2026-05-02T00:00:00.000Z", "2026-06-01")).toBe(0.9);
     expect(desiredRetentionFor("2026-05-22T00:00:00.000Z", "2026-06-01")).toBe(0.95);
     expect(desiredRetentionFor("2026-06-02T00:00:00.000Z", "2026-06-01")).toBe(0.9);
@@ -290,6 +320,35 @@ describe("考试日期与目标留存率", () => {
     card = scheduler.next(card, new Date(at), FsrsRating.Good).card;
     card = scheduler.next(card, new Date("2026-06-01T00:10:00.000Z"), FsrsRating.Good).card;
     expect(urgent?.dueAt).toBe(card.due.toISOString());
+  });
+
+  it("考试日期不强行提前复习：只通过目标留存率改变后续到期时间，未到期单元仍按 dueAt 判定", () => {
+    const at = "2026-06-01T00:00:00.000Z";
+    const prepared = recordReview(pack, createEmptyState(), S1, "remember", at);
+    const state = recordReview(pack, prepared, S2, "remember", at);
+
+    const queue = buildReviewQueue(pack, state, { now: at, examDate: "2026-06-01" });
+    expect(queue.desiredRetention).toBe(0.97);
+    expect(queue.backlog).toBe(0);
+    expect(queue.items).toEqual([]);
+
+    const urgent = getUnitSchedule(pack, prepared, S1, { now: at, examDate: "2026-06-01" });
+    const dueAt = urgent!.dueAt;
+    expect(Date.parse(dueAt)).toBeGreaterThan(Date.parse(at));
+
+    const justBefore = buildReviewQueue(pack, prepared, {
+      now: new Date(Date.parse(dueAt) - 1),
+      examDate: "2026-06-01",
+    });
+    expect(justBefore.items.map((item) => item.unitId)).not.toContain(S1);
+    expect(justBefore.backlog).toBe(0);
+
+    const atDue = buildReviewQueue(pack, prepared, {
+      now: dueAt,
+      examDate: "2026-06-01",
+    });
+    expect(atDue.backlog).toBe(1);
+    expect(atDue.items.map((item) => item.unitId)).toContain(S1);
   });
 });
 

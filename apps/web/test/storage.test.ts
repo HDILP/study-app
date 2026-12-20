@@ -4,9 +4,11 @@ import {
   SETTINGS_KEY,
   loadContentPack,
   loadLearningState,
+  loadSettings,
   saveContentPack,
   saveImportedSettings,
   saveLearningState,
+  saveSettings,
   type KeyValueStorage,
 } from "../src/storage.ts";
 
@@ -125,6 +127,34 @@ describe("Web 本地持久化", () => {
     expect(noImport.data.has(SETTINGS_KEY)).toBe(false);
   });
 
+  it("保存设置在 study-app.settings 并在重新加载时读回", () => {
+    const storage = createFakeStorage();
+
+    saveSettings({ examDate: "2026-06-07", dailyCap: 50, errorMarkingEnabled: false }, storage);
+
+    expect(storage.data.get(SETTINGS_KEY)).toBe(
+      JSON.stringify({ examDate: "2026-06-07", dailyCap: 50, errorMarkingEnabled: false }),
+    );
+    expect(loadSettings(storage)).toEqual({
+      examDate: "2026-06-07",
+      dailyCap: 50,
+      errorMarkingEnabled: false,
+    });
+  });
+
+  it("没有设置或设置数据损坏时回退默认值", () => {
+    const defaults = { examDate: null, dailyCap: 100, errorMarkingEnabled: true };
+    expect(loadSettings(createFakeStorage())).toEqual(defaults);
+    expect(loadSettings(createFakeStorage({ "study-app.settings": "{bad" }))).toEqual(defaults);
+    expect(
+      loadSettings(
+        createFakeStorage({
+          "study-app.settings": JSON.stringify({ examDate: "bad", dailyCap: -1 }),
+        }),
+      ),
+    ).toEqual(defaults);
+  });
+
   it("存储不可用或写入失败时不抛出错误", () => {
     const broken: KeyValueStorage = {
       getItem: () => {
@@ -137,7 +167,9 @@ describe("Web 本地持久化", () => {
 
     expect(loadContentPack(broken)).toBeNull();
     expect(loadLearningState(broken)).toEqual(createEmptyState());
+    expect(loadSettings(broken)).toEqual({ examDate: null, dailyCap: 100, errorMarkingEnabled: true });
     expect(() => saveContentPack(createPackJson(), broken)).not.toThrow();
     expect(() => saveLearningState(createEmptyState(), broken)).not.toThrow();
+    expect(() => saveSettings({ dailyCap: 20 }, broken)).not.toThrow();
   });
 });

@@ -10,10 +10,12 @@ import { maskEnglishAnswer, maskSentence } from "./cloze";
 import { CueBody, cueLabel } from "./CueView";
 import { RATING_LABEL } from "./labels";
 import { ScopeFilter } from "./ScopeFilter";
+import { formatExamCountdown, type ResolvedStudySettings } from "./settings.ts";
 
 interface DueReviewProps {
   pack: ContentPack;
   state: LearningState;
+  settings: ResolvedStudySettings;
   selectedUnits: readonly string[];
   onSelectedUnitsChange: (units: string[]) => void;
   onRate: (unitId: string, rating: Rating) => void;
@@ -27,6 +29,7 @@ function maskAnswer(item: ReviewItem): string {
 export function DueReview({
   pack,
   state,
+  settings,
   selectedUnits,
   onSelectedUnitsChange,
   onRate,
@@ -36,15 +39,17 @@ export function DueReview({
     () => selectedUnits.filter((unitKey) => unitKey in pack.units),
     [pack, selectedUnits],
   );
-  const queue = useMemo(
-    () =>
-      buildReviewQueue(
-        pack,
-        state,
-        activeSelectedUnits.length === 0 ? {} : { scope: { units: activeSelectedUnits } },
-      ),
-    [pack, state, activeSelectedUnits],
-  );
+  const queue = useMemo(() => {
+    const base = { examDate: settings.examDate, dailyCap: settings.dailyCap };
+    return buildReviewQueue(
+      pack,
+      state,
+      activeSelectedUnits.length === 0
+        ? base
+        : { ...base, scope: { units: activeSelectedUnits } },
+    );
+  }, [pack, state, activeSelectedUnits, settings.examDate, settings.dailyCap]);
+  const examText = formatExamCountdown(queue.daysUntilExam ?? null);
   const [answered, setAnswered] = useState<{ item: ReviewItem; rating: Rating } | null>(null);
   const item = queue.items[0];
   const revealed = answered !== null;
@@ -65,7 +70,10 @@ export function DueReview({
             <p className="eyebrow">到期复习</p>
             <h2 id="due-title">{filtered ? "当前范围没有到期复习" : "今天没有到期复习"}</h2>
           </div>
-          <span className="step-counter">积压 {queue.backlog ?? 0}</span>
+          <div className="due-summary">
+            {examText && <span className="step-counter">{examText}</span>}
+            <span className="step-counter">当前积压 {queue.backlog ?? 0}</span>
+          </div>
         </header>
         <ScopeFilter
           pack={pack}
@@ -103,8 +111,9 @@ export function DueReview({
           <h2 id="due-title">今日到期</h2>
         </div>
         <div className="due-summary">
+          {examText && <span className="step-counter">{examText}</span>}
           <span className="step-counter">队列 {remaining} 个</span>
-          <span className="step-counter">积压 {queue.backlog ?? 0}</span>
+          <span className="step-counter">当前积压 {queue.backlog ?? 0}</span>
         </div>
       </header>
 
@@ -116,7 +125,7 @@ export function DueReview({
 
       {queue.pausedNew && (
         <p className="due-notice" role="status">
-          积压超过每日上限，先不引入新内容。
+          积压超过每日上限（{settings.dailyCap}），先不引入新内容。
         </p>
       )}
 

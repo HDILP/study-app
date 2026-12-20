@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import {
+  buildReviewQueue,
   checkClockSkew,
+  daysUntilExam,
   importContentPack,
   listWorks,
   mergeLearningStates,
@@ -16,14 +18,22 @@ import { DueReview } from "./DueReview";
 import { ImportPanel, type ImportResult } from "./ImportPanel";
 import { ReviewLog } from "./ReviewLog";
 import { SequentialWalk } from "./SequentialWalk";
+import { SettingsPanel } from "./SettingsPanel";
 import { StateTransfer, type StateImportResult } from "./StateTransfer";
 import { WorksPage } from "./WorksPage";
 import {
+  formatExamCountdown,
+  normalizeStudySettings,
+  type ResolvedStudySettings,
+} from "./settings.ts";
+import {
   loadContentPack,
   loadLearningState,
+  loadSettings,
   saveContentPack,
   saveImportedSettings,
   saveLearningState,
+  saveSettings,
 } from "./storage";
 
 type View = { kind: "due" } | { kind: "works" } | { kind: "walk"; workId: string };
@@ -43,10 +53,20 @@ function downloadJson(fileName: string, content: string) {
 export default function App() {
   const [pack, setPack] = useState<ContentPack | null>(() => loadContentPack());
   const [state, setState] = useState<LearningState>(() => loadLearningState());
+  const [settings, setSettings] = useState<ResolvedStudySettings>(() => loadSettings());
   const [view, setView] = useState<View>({ kind: "due" });
   const [dueScopeUnits, setDueScopeUnits] = useState<string[]>([]);
 
   const works = useMemo(() => (pack ? listWorks(pack) : []), [pack]);
+  const examText = formatExamCountdown(daysUntilExam(new Date(), settings.examDate));
+  const dueStatus = useMemo(() => {
+    if (!pack) return null;
+    const queue = buildReviewQueue(pack, state, {
+      examDate: settings.examDate,
+      dailyCap: settings.dailyCap,
+    });
+    return { backlog: queue.backlog ?? 0 };
+  }, [pack, state, settings.examDate, settings.dailyCap]);
 
   function handleImport(text: string): ImportResult {
     try {
@@ -74,12 +94,17 @@ export default function App() {
     setState(nextState);
   }
 
+  function handleSaveSettings(next: ResolvedStudySettings) {
+    saveSettings(next);
+    setSettings(normalizeStudySettings(next));
+  }
+
   function handleStateExport(): ImportResult {
     if (!pack) {
       return { ok: false, error: "请先导入内容包再导出学习状态" };
     }
     try {
-      const json = serializeLearningState(state, pack, { exportedAt: new Date() });
+      const json = serializeLearningState(state, pack, { exportedAt: new Date(), settings });
       downloadJson("learning-state.json", json);
       return { ok: true };
     } catch (error) {
@@ -107,6 +132,7 @@ export default function App() {
       saveLearningState(merged);
       setState(merged);
       saveImportedSettings(parsed.settings);
+      setSettings(loadSettings());
       return skew.skewed
         ? { ok: true, warning: "已按你的确认导入，请检查设备时钟是否准确。" }
         : { ok: true };
@@ -127,6 +153,10 @@ export default function App() {
           )}
         </div>
         <div className="header-actions">
+          {examText && <span className="review-count">{examText}</span>}
+          {pack && dueStatus && (
+            <span className="review-count">当前积压 {dueStatus.backlog}</span>
+          )}
           {pack && <span className="review-count">复习记录 {state.reviews.length} 条</span>}
           <StateTransfer
             canExport={pack !== null}
@@ -135,6 +165,8 @@ export default function App() {
           />
         </div>
       </header>
+
+      <SettingsPanel settings={settings} onSave={handleSaveSettings} />
 
       {pack && (
         <nav className="view-nav" aria-label="视图">
@@ -163,6 +195,7 @@ export default function App() {
             <DueReview
               pack={pack}
               state={state}
+              settings={settings}
               selectedUnits={dueScopeUnits}
               onSelectedUnitsChange={setDueScopeUnits}
               onRate={handleRate}

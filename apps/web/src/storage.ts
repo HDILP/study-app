@@ -7,6 +7,11 @@ import {
   type ReviewRecord,
   type StudySettings,
 } from "@study-app/core";
+import {
+  DEFAULT_STUDY_SETTINGS,
+  normalizeStudySettings,
+  type ResolvedStudySettings,
+} from "./settings.ts";
 
 export const CONTENT_PACK_KEY = "study-app.pack";
 export const LEARNING_STATE_KEY = "study-app.state";
@@ -166,6 +171,31 @@ export function saveImportedSettings(
     if (target.getItem(SETTINGS_KEY) === null) {
       target.setItem(SETTINGS_KEY, JSON.stringify(settings));
     }
+  } catch {
+    // 存储不可用（隐私模式、配额已满等）时忽略，不影响当前会话继续使用。
+  }
+}
+
+export function loadSettings(storage?: KeyValueStorage | null): ResolvedStudySettings {
+  const target = resolveStorage(storage);
+  if (!target) return DEFAULT_STUDY_SETTINGS;
+  try {
+    const raw = target.getItem(SETTINGS_KEY);
+    if (raw === null) return DEFAULT_STUDY_SETTINGS;
+    return normalizeStudySettings(JSON.parse(raw));
+  } catch {
+    return DEFAULT_STUDY_SETTINGS;
+  }
+}
+
+export function saveSettings(
+  settings: StudySettings | ResolvedStudySettings,
+  storage?: KeyValueStorage | null,
+): void {
+  const target = resolveStorage(storage);
+  if (!target) return;
+  try {
+    target.setItem(SETTINGS_KEY, JSON.stringify(normalizeStudySettings(settings)));
   } catch {
     // 存储不可用（隐私模式、配额已满等）时忽略，不影响当前会话继续使用。
   }
