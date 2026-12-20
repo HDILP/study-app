@@ -55,6 +55,11 @@ export function SequentialWalk({
   const isLast = index + 1 >= total;
   const sentenceUnitId = sentenceUnitIdForItem(pack, item.unitId);
   const canMarkErrors = rating === "wrong" && errorMarkingEnabled && sentenceUnitId !== null;
+  const clozeLabel = revealed
+    ? "答案"
+    : cue.kind === "meaning" && queue.work?.kind === "phrase-list"
+      ? "当前短语 · 挖空"
+      : answerLabel(cue);
 
   function chooseRating(value: Rating) {
     if (revealed) return;
@@ -94,7 +99,7 @@ export function SequentialWalk({
       </section>
 
       <section className={`cloze-card${revealed ? " revealed" : ""}`} aria-label="当前内容">
-        <p className="label">{revealed ? "答案" : answerLabel(cue)}</p>
+        <p className="label">{clozeLabel}</p>
         {revealed ? (
           canMarkErrors && sentenceUnitId ? (
             <MarkableAnswer

@@ -24,7 +24,9 @@ export function WorksPage({ pack, works, onOpenWork }: WorksPageProps) {
       <div className="panel-heading">
         <p className="eyebrow">{pack.name}</p>
         <h2 id="works-title">作品</h2>
-        <p className="muted">共 {works.length} 篇。点开一篇，从第一句开始逐篇推进。</p>
+        <p className="muted">
+          共 {works.length} 篇。点开一篇，从第一句开始逐篇推进；英语词表点开即可逐条复习。
+        </p>
       </div>
 
       {works.length === 0 && <p className="empty-state">这个内容包里还没有作品。</p>}
@@ -32,6 +34,8 @@ export function WorksPage({ pack, works, onOpenWork }: WorksPageProps) {
       <div className="work-list">
         {works.map((work) => {
           const { annotationCount, translationCount } = workExtras(pack, work.id);
+          const vocabulary = work.vocabulary;
+          const isVocabulary = vocabulary !== undefined;
           return (
             <article className="work-card" key={work.id}>
               <header className="work-header">
@@ -44,20 +48,39 @@ export function WorksPage({ pack, works, onOpenWork }: WorksPageProps) {
                 </p>
               </header>
 
-              <ol className="sentence-list" aria-label={`${work.title}的句子`}>
-                {work.sentences.map((sentence, index) => (
-                  <li key={index}>{sentence}</li>
-                ))}
-              </ol>
+              {isVocabulary ? (
+                <ol className="vocab-list" aria-label={`${work.title}的词条`}>
+                  {vocabulary.map((entry) => (
+                    <li className="vocab-item" key={entry.anchor}>
+                      <span className="vocab-term">{entry.term}</span>
+                      {entry.phonetic && <span className="vocab-phonetic">{entry.phonetic}</span>}
+                      {entry.pos && <span className="vocab-pos">{entry.pos}</span>}
+                      <span className="vocab-meaning">{entry.meaning}</span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <ol className="sentence-list" aria-label={`${work.title}的句子`}>
+                  {work.sentences.map((sentence, index) => (
+                    <li key={index}>{sentence}</li>
+                  ))}
+                </ol>
+              )}
 
               <div className="work-actions">
                 <button type="button" className="button primary" onClick={() => onOpenWork(work.id)}>
-                  开始逐篇推进
+                  {isVocabulary ? "开始复习" : "开始逐篇推进"}
                 </button>
                 <span className="muted small">
-                  共 {work.sentences.length} 句
-                  {annotationCount > 0 && ` · ${annotationCount} 条注释`}
-                  {translationCount > 0 && ` · ${translationCount} 句译文`}
+                  {isVocabulary ? (
+                    `共 ${vocabulary.length} 个词条`
+                  ) : (
+                    <>
+                      共 {work.sentences.length} 句
+                      {annotationCount > 0 && ` · ${annotationCount} 条注释`}
+                      {translationCount > 0 && ` · ${translationCount} 句译文`}
+                    </>
+                  )}
                 </span>
               </div>
             </article>

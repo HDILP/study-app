@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
 import {
   buildReviewQueue,
+  isVocabularyWork,
   type ContentPack,
   type LearningState,
   type Rating,
   type ReviewItem,
+  type UnitKind,
 } from "@study-app/core";
 import { MarkableAnswer } from "./MarkableAnswer";
 import { maskEnglishAnswer, maskSentence } from "./cloze";
@@ -13,6 +15,15 @@ import { CueBody, cueLabel } from "./CueView";
 import { RATING_LABEL } from "./labels";
 import { ScopeFilter } from "./ScopeFilter";
 import { formatExamCountdown, type ResolvedStudySettings } from "./settings.ts";
+import { VocabKindFilter, type VocabKindSelection } from "./VocabKindFilter";
+
+// 英语筛选只影响英语词条：选择单词或短语时仍保留中文句子、注释、翻译与错字单元。
+const NON_VOCABULARY_KINDS: readonly UnitKind[] = [
+  "sentence",
+  "annotation",
+  "translation",
+  "character-error",
+];
 
 interface DueReviewProps {
   pack: ContentPack;
@@ -39,20 +50,23 @@ export function DueReview({
   onToggleCharacterError,
   onOpenWorks,
 }: DueReviewProps) {
+  const [vocabKind, setVocabKind] = useState<VocabKindSelection>("all");
   const activeSelectedUnits = useMemo(
     () => selectedUnits.filter((unitKey) => unitKey in pack.units),
     [pack, selectedUnits],
   );
+  const hasEnglishVocabulary = useMemo(
+    () => pack.works.some((work) => isVocabularyWork(work)),
+    [pack],
+  );
   const queue = useMemo(() => {
     const base = { examDate: settings.examDate, dailyCap: settings.dailyCap };
-    return buildReviewQueue(
-      pack,
-      state,
-      activeSelectedUnits.length === 0
-        ? base
-        : { ...base, scope: { units: activeSelectedUnits } },
-    );
-  }, [pack, state, activeSelectedUnits, settings.examDate, settings.dailyCap]);
+    const scope: { units?: readonly string[]; unitKinds?: readonly UnitKind[] } = {};
+    if (activeSelectedUnits.length > 0) scope.units = activeSelectedUnits;
+    if (vocabKind !== "all") scope.unitKinds = [vocabKind, ...NON_VOCABULARY_KINDS];
+    const hasScope = scope.units !== undefined || scope.unitKinds !== undefined;
+    return buildReviewQueue(pack, state, hasScope ? { ...base, scope } : base);
+  }, [pack, state, activeSelectedUnits, settings.examDate, settings.dailyCap, vocabKind]);
   const examText = formatExamCountdown(queue.daysUntilExam ?? null);
   const [answered, setAnswered] = useState<{ item: ReviewItem; rating: Rating } | null>(null);
   const item = queue.items[0];
@@ -71,8 +85,13 @@ export function DueReview({
     onSelectedUnitsChange(units);
   }
 
+  function changeVocabKind(next: VocabKindSelection) {
+    setVocabKind(next);
+    setAnswered(null);
+  }
+
   if (!shown) {
-    const filtered = activeSelectedUnits.length > 0;
+    const filtered = activeSelectedUnits.length > 0 || vocabKind !== "all";
     return (
       <section className="due-page" aria-labelledby="due-title">
         <header className="walk-header">
@@ -90,6 +109,9 @@ export function DueReview({
           selectedUnits={activeSelectedUnits}
           onChange={handleScopeChange}
         />
+        {hasEnglishVocabulary && (
+          <VocabKindFilter value={vocabKind} onChange={changeVocabKind} />
+        )}
         <p className="empty-state">
           {filtered
             ? "所选复习范围内没有到期复习。可以调整范围或点「全部」清除筛选。"
@@ -132,6 +154,7 @@ export function DueReview({
         selectedUnits={activeSelectedUnits}
         onChange={handleScopeChange}
       />
+      {hasEnglishVocabulary && <VocabKindFilter value={vocabKind} onChange={changeVocabKind} />}
 
       {queue.pausedNew && (
         <p className="due-notice" role="status">
