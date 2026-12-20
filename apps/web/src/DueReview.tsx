@@ -9,10 +9,13 @@ import {
 import { maskEnglishAnswer, maskSentence } from "./cloze";
 import { CueBody, cueLabel } from "./CueView";
 import { RATING_LABEL } from "./labels";
+import { ScopeFilter } from "./ScopeFilter";
 
 interface DueReviewProps {
   pack: ContentPack;
   state: LearningState;
+  selectedUnits: readonly string[];
+  onSelectedUnitsChange: (units: string[]) => void;
   onRate: (unitId: string, rating: Rating) => void;
   onOpenWorks: () => void;
 }
@@ -21,25 +24,59 @@ function maskAnswer(item: ReviewItem): string {
   return item.cue.kind === "meaning" ? maskEnglishAnswer(item.answer) : maskSentence(item.answer);
 }
 
-export function DueReview({ pack, state, onRate, onOpenWorks }: DueReviewProps) {
-  const queue = useMemo(() => buildReviewQueue(pack, state, {}), [pack, state]);
+export function DueReview({
+  pack,
+  state,
+  selectedUnits,
+  onSelectedUnitsChange,
+  onRate,
+  onOpenWorks,
+}: DueReviewProps) {
+  const activeSelectedUnits = useMemo(
+    () => selectedUnits.filter((unitKey) => unitKey in pack.units),
+    [pack, selectedUnits],
+  );
+  const queue = useMemo(
+    () =>
+      buildReviewQueue(
+        pack,
+        state,
+        activeSelectedUnits.length === 0 ? {} : { scope: { units: activeSelectedUnits } },
+      ),
+    [pack, state, activeSelectedUnits],
+  );
   const [answered, setAnswered] = useState<{ item: ReviewItem; rating: Rating } | null>(null);
   const item = queue.items[0];
   const revealed = answered !== null;
   const shown = answered?.item ?? item;
   const shownRating = answered === null ? null : RATING_LABEL[answered.rating];
 
+  function handleScopeChange(units: string[]) {
+    setAnswered(null);
+    onSelectedUnitsChange(units);
+  }
+
   if (!shown) {
+    const filtered = activeSelectedUnits.length > 0;
     return (
       <section className="due-page" aria-labelledby="due-title">
         <header className="walk-header">
           <div>
             <p className="eyebrow">到期复习</p>
-            <h2 id="due-title">今天没有到期复习</h2>
+            <h2 id="due-title">{filtered ? "当前范围没有到期复习" : "今天没有到期复习"}</h2>
           </div>
           <span className="step-counter">积压 {queue.backlog ?? 0}</span>
         </header>
-        <p className="empty-state">所有到期的复习单元都已完成。可以去作品列表开始新的逐篇推进。</p>
+        <ScopeFilter
+          pack={pack}
+          selectedUnits={activeSelectedUnits}
+          onChange={handleScopeChange}
+        />
+        <p className="empty-state">
+          {filtered
+            ? "所选复习范围内没有到期复习。可以调整范围或点「全部」清除筛选。"
+            : "所有到期的复习单元都已完成。可以去作品列表开始新的逐篇推进。"}
+        </p>
         <button type="button" className="button primary" onClick={onOpenWorks}>
           查看作品列表
         </button>
@@ -70,6 +107,12 @@ export function DueReview({ pack, state, onRate, onOpenWorks }: DueReviewProps) 
           <span className="step-counter">积压 {queue.backlog ?? 0}</span>
         </div>
       </header>
+
+      <ScopeFilter
+        pack={pack}
+        selectedUnits={activeSelectedUnits}
+        onChange={handleScopeChange}
+      />
 
       {queue.pausedNew && (
         <p className="due-notice" role="status">

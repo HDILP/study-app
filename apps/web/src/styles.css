@@ -506,6 +506,87 @@ summary:focus-visible {
   flex-wrap: wrap;
 }
 
+.scope-filter {
+  background: rgba(255, 253, 248, 0.8);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+}
+
+.scope-filter-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.scope-filter-header .label {
+  margin-bottom: 4px;
+}
+
+.scope-summary {
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.scope-groups {
+  display: grid;
+  gap: 10px;
+}
+
+.scope-book {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.scope-book-name {
+  padding: 0;
+  font-weight: 700;
+  font-size: 0.86rem;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+
+.scope-unit-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.scope-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.scope-unit.selected {
+  border-color: rgba(168, 63, 47, 0.45);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.scope-unit input {
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+.scope-unit:focus-within {
+  outline: 3px solid rgba(168, 63, 47, 0.35);
+  outline-offset: 2px;
+}
+
 .due-notice {
   margin-bottom: 16px;
   padding: 10px 14px;
