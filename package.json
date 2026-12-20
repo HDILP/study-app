@@ -1,0 +1,20 @@
+{
+  "name": "study-app",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "npm run typecheck -ws --if-present",
+    "build": "npm run build -w @study-app/web",
+    "dev": "npm run dev -w @study-app/web"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

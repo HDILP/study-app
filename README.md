@@ -1,0 +1,76 @@
+# 复习
+
+本地优先的高中复习应用。把古诗文和英语词表拆成细粒度的复习单元，用间隔重复调度器安排复习。
+
+当前实现的是 v1 任务 01「项目骨架与逐篇推进」：导入运行时 JSON 内容包，按作品列出句子，打开一篇作品从第一句开始逐句挖空复习，评分写入复习记录。
+
+## 目录
+
+- `packages/core`：TypeScript 核心库（内容包解析、学习状态、复习队列），不含界面和存储。
+- `apps/web`：React + Vite 的 Web UI，学习状态保存在浏览器本地。
+- `docs/`：领域词汇表与 ADR；`GLOSSARY.md` 在仓库根目录。
+- `.scratch/`：本地 markdown 任务与 spec。
+
+内容包不进代码仓库（ADR-0002），仓库只包含代码和格式定义。
+
+## 开发
+
+```bash
+npm install
+npm run dev        # 启动 Web 开发服务器
+npm test           # 运行核心库测试（Vitest）
+npm run typecheck  # 检查全部包的 TypeScript 类型
+npm run build      # 构建 Web 静态站点
+```
+
+## 运行时内容包 JSON
+
+客户端只接受运行时 JSON（创作格式的转换由后续任务实现）。最小结构如下：
+
+```json
+{
+  "schema": "study-app/pack@1",
+  "id": "minimal",
+  "name": "最小内容包",
+  "version": "1.0.0",
+  "license": "CC0-1.0",
+  "books": {
+    "bx1": { "subject": "chinese", "name": "统编版必修上册" }
+  },
+  "units": {
+    "bx1/u1": { "name": "第一单元" }
+  },
+  "works": [
+    {
+      "id": "jing-ye-si",
+      "subject": "chinese",
+      "book": "bx1",
+      "unit": "u1",
+      "title": "静夜思",
+      "author": "李白",
+      "kind": "poem",
+      "sentences": [
+        { "anchor": "s1", "text": "床前明月光，疑是地上霜。" },
+        { "anchor": "s2", "text": "举头望明月，低头思故乡。" }
+      ]
+    }
+  ]
+}
+```
+
+- `books` 的键是稳定的教材代号，`units` 的键是 `<教材代号>/<单元代号>`；作品通过代号引用它们。
+- 句子锚点在同一作品内唯一。复习单元 id 由 `<科目>/<教材>/<单元>/<作品代号>/<锚点>` 派生，例如 `chinese/bx1/u1/jing-ye-si/s1`。
+- 导入时校验 schema、必填字段、作品引用和锚点唯一性，校验失败会拒绝导入并给出原因。
+
+## 核心库接缝
+
+`@study-app/core` 的全部行为从同一条接缝进出：
+
+```ts
+const pack = importContentPack(jsonText);
+const queue = buildReviewQueue(pack, state, { mode: "sequential", workId });
+const nextState = recordReview(pack, state, unitId, "remember", new Date());
+```
+
+- 学习状态只保存复习记录，每条记录包含 `unitId`、ISO 8601 时间戳 `reviewedAt` 和评分 `rating`（`remember` / `forgot`）。
+- 逐篇推进队列按作品句子顺序生成：首句提示为标题与作者，其余句提示为上一句原文。
