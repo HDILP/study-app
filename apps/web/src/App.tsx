@@ -3,7 +3,9 @@ import {
   createEmptyState,
   importContentPack,
   listWorks,
+  parseLearningState,
   recordReview,
+  serializeLearningState,
   type ContentPack,
   type LearningState,
   type Rating,
@@ -11,9 +13,22 @@ import {
 import { ImportPanel, type ImportResult } from "./ImportPanel";
 import { ReviewLog } from "./ReviewLog";
 import { SequentialWalk } from "./SequentialWalk";
+import { StateTransfer } from "./StateTransfer";
 import { WorksPage } from "./WorksPage";
 
 type View = { kind: "works" } | { kind: "walk"; workId: string };
+
+function downloadJson(fileName: string, content: string) {
+  const blob = new Blob([content], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
 
 export default function App() {
   const [pack, setPack] = useState<ContentPack | null>(null);
@@ -38,6 +53,29 @@ export default function App() {
     setState((current) => recordReview(pack, current, unitId, rating, reviewedAt));
   }
 
+  function handleStateExport(): ImportResult {
+    if (!pack) {
+      return { ok: false, error: "请先导入内容包再导出学习状态" };
+    }
+    try {
+      const json = serializeLearningState(state, pack, { exportedAt: new Date() });
+      downloadJson("learning-state.json", json);
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : "导出学习状态失败" };
+    }
+  }
+
+  function handleStateImport(jsonText: string): ImportResult {
+    try {
+      const parsed = parseLearningState(jsonText);
+      setState(parsed.state);
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : "导入学习状态失败" };
+    }
+  }
+
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -49,7 +87,14 @@ export default function App() {
             </p>
           )}
         </div>
-        {pack && <span className="review-count">复习记录 {state.reviews.length} 条</span>}
+        <div className="header-actions">
+          {pack && <span className="review-count">复习记录 {state.reviews.length} 条</span>}
+          <StateTransfer
+            canExport={pack !== null}
+            onExport={handleStateExport}
+            onImport={handleStateImport}
+          />
+        </div>
       </header>
 
       <main className="app-main">
