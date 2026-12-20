@@ -2,66 +2,64 @@ export type Rating = "remember" | "forgot";
 
 export interface ReviewRecord {
   /** 复习单元 id，形如 chinese/bx1/u1/jing-ye-si/s1 */
-  unitId: string;
+  readonly unitId: string;
   /** ISO 8601 时间戳 */
-  reviewedAt: string;
-  rating: Rating;
+  readonly reviewedAt: string;
+  readonly rating: Rating;
 }
 
 export interface LearningState {
-  schema: "study-app/state@1";
-  reviews: ReviewRecord[];
+  readonly schema: "study-app/state@1";
+  readonly reviews: readonly ReviewRecord[];
 }
 
 export interface BookInfo {
-  subject: string;
-  name: string;
+  readonly subject: string;
+  readonly name: string;
 }
 
 export interface UnitInfo {
-  name: string;
+  readonly name: string;
 }
 
 export interface Sentence {
-  anchor: string;
-  text: string;
+  readonly anchor: string;
+  readonly text: string;
 }
 
 export interface Work {
   /** 完整作品 id：<科目>/<教材>/<单元>/<作品代号> */
-  id: string;
-  slug: string;
-  subject: string;
-  book: string;
-  unit: string;
-  title: string;
-  author: string;
-  kind: string;
-  sentences: Sentence[];
+  readonly id: string;
+  readonly subject: string;
+  readonly book: string;
+  readonly unit: string;
+  readonly title: string;
+  readonly author: string;
+  readonly kind: string;
+  readonly sentences: readonly Sentence[];
 }
 
 export interface ContentPack {
-  schema: "study-app/pack@1";
-  id: string;
-  name: string;
-  version: string;
-  license: string;
-  books: Record<string, BookInfo>;
-  units: Record<string, UnitInfo>;
-  works: Work[];
+  readonly schema: "study-app/pack@1";
+  readonly id: string;
+  readonly name: string;
+  readonly version: string;
+  readonly license: string;
+  readonly books: Readonly<Record<string, BookInfo>>;
+  readonly units: Readonly<Record<string, UnitInfo>>;
+  readonly works: readonly Work[];
 }
 
 export interface WorkSummary {
-  id: string;
-  title: string;
-  author: string;
-  kind: string;
-  subject: string;
-  book: string;
-  unit: string;
-  bookName: string;
-  unitName: string;
-  sentences: string[];
+  readonly id: string;
+  readonly title: string;
+  readonly author: string;
+  readonly subject: string;
+  readonly book: string;
+  readonly unit: string;
+  readonly bookName: string;
+  readonly unitName: string;
+  readonly sentences: readonly string[];
 }
 
 export type Cue =
@@ -69,20 +67,17 @@ export type Cue =
   | { kind: "previous-sentence"; text: string };
 
 export interface ReviewItem {
-  unitId: string;
-  anchor: string;
-  cue: Cue;
-  answer: string;
+  readonly unitId: string;
+  readonly anchor: string;
+  readonly cue: Cue;
+  readonly answer: string;
 }
 
 export interface ReviewQueue {
-  work: WorkSummary;
-  items: ReviewItem[];
+  readonly work: WorkSummary;
+  readonly items: readonly ReviewItem[];
 }
 
-export interface SequentialWalkRequest {
-  mode: "sequential";
-  workId: string;
+export interface ReviewQueueRequest {
+  readonly workId: string;
 }
-
-export type ReviewQueueRequest = SequentialWalkRequest;

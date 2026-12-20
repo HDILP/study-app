@@ -9,12 +9,7 @@
     "jsx": "react-jsx",
     "types": [
       "vite/client"
-    ],
-    "paths": {
-      "@study-app/core": [
-        "../../packages/core/src/index.ts"
-      ]
-    }
+    ]
   },
   "include": [
     "src"

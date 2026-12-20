@@ -17,43 +17,31 @@ interface SequentialWalkProps {
 }
 
 export function SequentialWalk({ pack, state, workId, onRate, onExit }: SequentialWalkProps) {
-  const queue = useMemo(
-    () => buildReviewQueue(pack, state, { mode: "sequential", workId }),
-    [pack, state, workId],
-  );
+  const queue = useMemo(() => buildReviewQueue(pack, state, { workId }), [pack, state, workId]);
   const [index, setIndex] = useState(0);
   const [rating, setRating] = useState<Rating | null>(null);
 
   const total = queue.items.length;
-  const item = queue.items[index];
+  const item = queue.items[index]!;
+  const cue = item.cue;
+  const shownRating = rating === null ? null : RATING_LABEL[rating];
+  const revealed = shownRating !== null;
+  const isLast = index + 1 === total;
 
-  if (!item) {
-    return (
-      <section className="walk-page">
-        <button type="button" className="back-link" onClick={onExit}>
-          ← 返回作品列表
-        </button>
-        <p className="empty-state">这篇作品没有可复习的句子。</p>
-      </section>
-    );
-  }
-
-  function choose(value: Rating) {
-    if (rating !== null || !item) return;
+  function chooseRating(value: Rating) {
+    if (revealed) return;
     onRate(item.unitId, value);
     setRating(value);
   }
 
   function goNext() {
-    if (index + 1 < total) {
-      setIndex(index + 1);
-      setRating(null);
-    } else {
+    if (isLast) {
       onExit();
+      return;
     }
+    setIndex(index + 1);
+    setRating(null);
   }
-
-  const isLast = index + 1 === total;
 
   return (
     <section className="walk-page" aria-labelledby="walk-title">
@@ -73,41 +61,41 @@ export function SequentialWalk({ pack, state, workId, onRate, onExit }: Sequenti
       </header>
 
       <section className="cue-card" aria-label="提示">
-        <p className="label">{item.cue.kind === "title-author" ? "首句提示" : "上一句"}</p>
-        {item.cue.kind === "title-author" ? (
+        <p className="label">{cue.kind === "title-author" ? "首句提示" : "上一句"}</p>
+        {cue.kind === "title-author" ? (
           <p className="cue-title">
-            《{item.cue.title}》
-            {item.cue.author && <span className="cue-author">{item.cue.author}</span>}
+            《{cue.title}》
+            {cue.author && <span className="cue-author">{cue.author}</span>}
           </p>
         ) : (
-          <p className="cue-text">{item.cue.text}</p>
+          <p className="cue-text">{cue.text}</p>
         )}
       </section>
 
-      <section className={`cloze-card${rating !== null ? " revealed" : ""}`} aria-label="当前句">
-        <p className="label">{rating === null ? "当前句 · 整句挖空" : "答案"}</p>
-        {rating === null ? (
+      <section className={`cloze-card${revealed ? " revealed" : ""}`} aria-label="当前句">
+        <p className="label">{revealed ? "答案" : "当前句 · 整句挖空"}</p>
+        {revealed ? (
+          <p className="answer-text">{item.answer}</p>
+        ) : (
           <p className="cloze-text" aria-label="整句挖空">
             {maskSentence(item.answer)}
           </p>
-        ) : (
-          <p className="answer-text">{item.answer}</p>
         )}
       </section>
 
-      {rating === null ? (
+      {shownRating === null ? (
         <div className="rating-row" role="group" aria-label="评分">
-          <button type="button" className="button rating remember" onClick={() => choose("remember")}>
+          <button type="button" className="button rating remember" onClick={() => chooseRating("remember")}>
             记得
           </button>
-          <button type="button" className="button rating forgot" onClick={() => choose("forgot")}>
+          <button type="button" className="button rating forgot" onClick={() => chooseRating("forgot")}>
             不记得
           </button>
         </div>
       ) : (
         <div className="after-rating">
           <p className="recorded" role="status">
-            已记录：{RATING_LABEL[rating]}
+            已记录：{shownRating}
           </p>
           <button type="button" className="button primary" onClick={goNext}>
             {isLast ? "完成本篇" : "下一句"}
@@ -116,7 +104,7 @@ export function SequentialWalk({ pack, state, workId, onRate, onExit }: Sequenti
       )}
 
       <p className="walk-hint">
-        {rating === null ? "在脑中回忆整句，再选择你的评分。" : "核对答案后继续。"}
+        {revealed ? "核对答案后继续。" : "在脑中回忆整句，再选择你的评分。"}
       </p>
     </section>
   );

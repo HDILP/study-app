@@ -1,18 +1,20 @@
-import { useRef, useState, type ChangeEvent } from "react";
+import { useState, type ChangeEvent } from "react";
+
+export type ImportResult = { ok: true } | { ok: false; error: string };
 
 interface ImportPanelProps {
-  onImport: (jsonText: string) => string | null;
-  onCancel?: () => void;
+  onImport: (jsonText: string) => ImportResult;
 }
 
-export function ImportPanel({ onImport, onCancel }: ImportPanelProps) {
+export function ImportPanel({ onImport }: ImportPanelProps) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   function submit(jsonText: string) {
-    const message = onImport(jsonText);
-    setError(message);
+    const result = onImport(jsonText);
+    if (!result.ok) {
+      setError(result.error);
+    }
   }
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -43,7 +45,6 @@ export function ImportPanel({ onImport, onCancel }: ImportPanelProps) {
           选择 JSON 文件
         </label>
         <input
-          ref={fileInputRef}
           id="pack-file"
           className="visually-hidden"
           type="file"
@@ -79,11 +80,6 @@ export function ImportPanel({ onImport, onCancel }: ImportPanelProps) {
         <button type="button" className="button primary" disabled={text.trim() === ""} onClick={() => submit(text)}>
           导入内容包
         </button>
-        {onCancel && (
-          <button type="button" className="button ghost" onClick={onCancel}>
-            取消
-          </button>
-        )}
       </div>
     </section>
   );

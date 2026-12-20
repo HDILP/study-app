@@ -7,7 +7,7 @@
 ## 目录
 
 - `packages/core`：TypeScript 核心库（内容包解析、学习状态、复习队列），不含界面和存储。
-- `apps/web`：React + Vite 的 Web UI，学习状态保存在浏览器本地。
+- `apps/web`：React + Vite 的 Web UI，当前把内容包与学习状态保存在页面内存中。
 - `docs/`：领域词汇表与 ADR；`GLOSSARY.md` 在仓库根目录。
 - `.scratch/`：本地 markdown 任务与 spec。
 
@@ -59,6 +59,7 @@ npm run build      # 构建 Web 静态站点
 ```
 
 - `books` 的键是稳定的教材代号，`units` 的键是 `<教材代号>/<单元代号>`；作品通过代号引用它们。
+- `title` 与 `author` 必填；`kind` 可省略，默认 `poem`。
 - 句子锚点在同一作品内唯一。复习单元 id 由 `<科目>/<教材>/<单元>/<作品代号>/<锚点>` 派生，例如 `chinese/bx1/u1/jing-ye-si/s1`。
 - 导入时校验 schema、必填字段、作品引用和锚点唯一性，校验失败会拒绝导入并给出原因。
 
@@ -68,7 +69,7 @@ npm run build      # 构建 Web 静态站点
 
 ```ts
 const pack = importContentPack(jsonText);
-const queue = buildReviewQueue(pack, state, { mode: "sequential", workId });
+const queue = buildReviewQueue(pack, state, { workId });
 const nextState = recordReview(pack, state, unitId, "remember", new Date());
 ```
 

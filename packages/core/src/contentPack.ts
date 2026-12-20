@@ -28,40 +28,36 @@ function requireString(source: Dict, key: string, where: string): string {
   return value;
 }
 
-function optionalString(source: Dict, key: string): string {
-  const value = source[key];
-  return typeof value === "string" ? value : "";
+function parseCodeTable<T>(
+  raw: unknown,
+  field: "books" | "units",
+  parseEntry: (value: Dict, where: string) => T,
+): Record<string, T> {
+  if (!isDict(raw) || Object.keys(raw).length === 0) {
+    throw new ContentPackError(`内容包缺少 ${field} 代号表`);
+  }
+  const result: Record<string, T> = {};
+  for (const [code, value] of Object.entries(raw)) {
+    const where = `${field}.${code}`;
+    if (!isDict(value)) {
+      throw new ContentPackError(`${where} 必须是对象`);
+    }
+    result[code] = parseEntry(value, where);
+  }
+  return result;
 }
 
 function parseBooks(raw: unknown): Record<string, BookInfo> {
-  if (!isDict(raw) || Object.keys(raw).length === 0) {
-    throw new ContentPackError("内容包缺少 books 代号表");
-  }
-  const books: Record<string, BookInfo> = {};
-  for (const [code, value] of Object.entries(raw)) {
-    if (!isDict(value)) {
-      throw new ContentPackError(`books.${code} 必须是对象`);
-    }
-    books[code] = {
-      subject: requireString(value, "subject", `books.${code}`),
-      name: requireString(value, "name", `books.${code}`),
-    };
-  }
-  return books;
+  return parseCodeTable(raw, "books", (value, where) => ({
+    subject: requireString(value, "subject", where),
+    name: requireString(value, "name", where),
+  }));
 }
 
 function parseUnits(raw: unknown): Record<string, UnitInfo> {
-  if (!isDict(raw) || Object.keys(raw).length === 0) {
-    throw new ContentPackError("内容包缺少 units 代号表");
-  }
-  const units: Record<string, UnitInfo> = {};
-  for (const [key, value] of Object.entries(raw)) {
-    if (!isDict(value)) {
-      throw new ContentPackError(`units.${key} 必须是对象`);
-    }
-    units[key] = { name: requireString(value, "name", `units.${key}`) };
-  }
-  return units;
+  return parseCodeTable(raw, "units", (value, where) => ({
+    name: requireString(value, "name", where),
+  }));
 }
 
 function parseSentences(raw: unknown, where: string): Sentence[] {
@@ -100,13 +96,13 @@ function parseWorks(
     if (!isDict(item)) {
       throw new ContentPackError(`${where} 必须是对象`);
     }
-    const slug = requireString(item, "id", where);
+    const workSlug = requireString(item, "id", where);
     const subject = requireString(item, "subject", where);
     const book = requireString(item, "book", where);
     const unit = requireString(item, "unit", where);
     const title = requireString(item, "title", where);
-    const author = optionalString(item, "author");
-    const kind = optionalString(item, "kind") || "poem";
+    const author = requireString(item, "author", where);
+    const kind = typeof item.kind === "string" && item.kind.trim() !== "" ? item.kind : "poem";
 
     const bookInfo = books[book];
     if (!bookInfo) {
@@ -120,7 +116,7 @@ function parseWorks(
       throw new ContentPackError(`${where} 引用了不存在的单元代号：${unitKey}`);
     }
 
-    const id = `${subject}/${book}/${unit}/${slug}`;
+    const id = `${subject}/${book}/${unit}/${workSlug}`;
     if (seenWorkIds.has(id)) {
       throw new ContentPackError(`作品 id 重复：${id}`);
     }
@@ -128,7 +124,6 @@ function parseWorks(
 
     works.push({
       id,
-      slug,
       subject,
       book,
       unit,
@@ -141,7 +136,7 @@ function parseWorks(
   return works;
 }
 
-export function parseContentPack(value: unknown): ContentPack {
+function parseContentPack(value: unknown): ContentPack {
   if (!isDict(value)) {
     throw new ContentPackError("内容包必须是 JSON 对象");
   }
@@ -170,17 +165,42 @@ export function importContentPack(jsonText: string): ContentPack {
   return parseContentPack(parsed);
 }
 
-export function listWorks(pack: ContentPack): WorkSummary[] {
-  return pack.works.map((work) => ({
+export function unitIdFor(work: Work, anchor: string): string {
+  return `${work.id}/${anchor}`;
+}
+
+export function findWork(pack: ContentPack, workId: string): Work | undefined {
+  return pack.works.find((work) => work.id === workId);
+}
+
+export function findUnit(
+  pack: ContentPack,
+  unitId: string,
+): { work: Work; sentence: Sentence } | undefined {
+  for (const work of pack.works) {
+    for (const sentence of work.sentences) {
+      if (unitIdFor(work, sentence.anchor) === unitId) {
+        return { work, sentence };
+      }
+    }
+  }
+  return undefined;
+}
+
+export function summarizeWork(pack: ContentPack, work: Work): WorkSummary {
+  return {
     id: work.id,
     title: work.title,
     author: work.author,
-    kind: work.kind,
     subject: work.subject,
     book: work.book,
     unit: work.unit,
     bookName: pack.books[work.book]?.name ?? work.book,
     unitName: pack.units[`${work.book}/${work.unit}`]?.name ?? work.unit,
     sentences: work.sentences.map((sentence) => sentence.text),
-  }));
+  };
+}
+
+export function listWorks(pack: ContentPack): WorkSummary[] {
+  return pack.works.map((work) => summarizeWork(pack, work));
 }

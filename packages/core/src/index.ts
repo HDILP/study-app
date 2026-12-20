@@ -1,4 +1,4 @@
-export { ContentPackError, importContentPack, listWorks, parseContentPack } from "./contentPack.ts";
+export { ContentPackError, importContentPack, listWorks } from "./contentPack.ts";
 export { ReviewError, createEmptyState, recordReview } from "./learningState.ts";
 export { ReviewQueueError, buildReviewQueue } from "./reviewQueue.ts";
 export type {
@@ -12,7 +12,6 @@ export type {
   ReviewQueueRequest,
   ReviewRecord,
   Sentence,
-  SequentialWalkRequest,
   UnitInfo,
   Work,
   WorkSummary,
