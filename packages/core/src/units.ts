@@ -1,54 +1,24 @@
-import { unitIdFor } from "./contentPack.ts";
+import { listUnits, resolveUnit, unitIdFor } from "./contentPack.ts";
 import type {
-  Annotation,
   CharacterError,
   ContentPack,
   Cue,
   LearningState,
+  ResolvedUnit,
   ReviewItem,
-  Sentence,
   UnitKind,
-  VocabularyEntry,
   Work,
 } from "./types.ts";
 
-export type PackUnit =
-  | {
-      readonly kind: "sentence";
-      readonly unitId: string;
-      readonly anchor: string;
-      readonly work: Work;
-      readonly sentence: Sentence;
-    }
-  | {
-      readonly kind: "annotation";
-      readonly unitId: string;
-      readonly anchor: string;
-      readonly work: Work;
-      readonly sentence: Sentence;
-      readonly annotation: Annotation;
-    }
-  | {
-      readonly kind: "translation";
-      readonly unitId: string;
-      readonly anchor: string;
-      readonly work: Work;
-      readonly sentence: Sentence;
-    }
-  | {
-      readonly kind: "word" | "phrase";
-      readonly unitId: string;
-      readonly anchor: string;
-      readonly work: Work;
-      readonly entry: VocabularyEntry;
-    };
+/** 内容包单元的解析结果，与 ticket 04 的 ResolvedUnit 保持一致。 */
+export type PackUnit = ResolvedUnit;
 
 export interface ErrorUnit {
   readonly kind: "character-error";
   readonly unitId: string;
   readonly anchor: string;
   readonly work: Work;
-  readonly sentence: Sentence;
+  readonly sentence: Extract<PackUnit, { kind: "sentence" }>["sentence"];
   readonly error: CharacterError;
 }
 
@@ -60,50 +30,7 @@ export function characterErrorUnitId(sentenceUnitId: string, charIndex: number):
 
 /** 确定性顺序：works 顺序；中文每句后依次 sentence、其 annotations（声明顺序）、translation；英语按 vocabulary 顺序。 */
 export function enumeratePackUnits(pack: ContentPack): PackUnit[] {
-  const units: PackUnit[] = [];
-  for (const work of pack.works) {
-    for (const sentence of work.sentences ?? []) {
-      const sentenceUnitId = unitIdFor(work, sentence.anchor);
-      units.push({
-        kind: "sentence",
-        unitId: sentenceUnitId,
-        anchor: sentence.anchor,
-        work,
-        sentence,
-      });
-      for (const annotation of sentence.annotations ?? []) {
-        units.push({
-          kind: "annotation",
-          unitId: unitIdFor(work, annotation.anchor),
-          anchor: annotation.anchor,
-          work,
-          sentence,
-          annotation,
-        });
-      }
-      if (sentence.translation !== undefined && sentence.translation !== "") {
-        const anchor = `${sentence.anchor}.t`;
-        units.push({
-          kind: "translation",
-          unitId: unitIdFor(work, anchor),
-          anchor,
-          work,
-          sentence,
-        });
-      }
-    }
-    for (const entry of work.vocabulary ?? []) {
-      const kind: "word" | "phrase" = work.kind === "phrase-list" ? "phrase" : "word";
-      units.push({
-        kind,
-        unitId: unitIdFor(work, entry.anchor),
-        anchor: entry.anchor,
-        work,
-        entry,
-      });
-    }
-  }
-  return units;
+  return listUnits(pack);
 }
 
 /** state.characterErrors 派生的错字单元；只保留句子仍在 pack 中的，按派生 unitId 去重。 */
@@ -141,7 +68,9 @@ export function findCatalogUnit(
   state: LearningState,
   unitId: string,
 ): CatalogUnit | undefined {
-  return enumerateCatalogUnits(pack, state).find((unit) => unit.unitId === unitId);
+  const packUnit = resolveUnit(pack, unitId);
+  if (packUnit) return packUnit;
+  return enumerateErrorUnits(pack, state).find((unit) => unit.unitId === unitId);
 }
 
 export function unitKind(unit: CatalogUnit): UnitKind {

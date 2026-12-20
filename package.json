@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "npm run typecheck -ws --if-present",
     "build": "npm run build -w @study-app/web",
-    "dev": "npm run dev -w @study-app/web"
+    "dev": "npm run dev -w @study-app/web",
+    "convert": "node scripts/convert-pack.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -3,6 +3,7 @@ import {
   importContentPack,
   listWorks,
   parseLearningState,
+  reconcileLearningState,
   recordReview,
   serializeLearningState,
   type ContentPack,
@@ -46,7 +47,12 @@ export default function App() {
   function handleImport(text: string): ImportResult {
     try {
       const nextPack = importContentPack(text);
+      const reconciled = reconcileLearningState(nextPack, state);
       saveContentPack(text);
+      if (reconciled.migrated) {
+        saveLearningState(reconciled.state);
+        setState(reconciled.state);
+      }
       setPack(nextPack);
       setView({ kind: "due" });
       return { ok: true };

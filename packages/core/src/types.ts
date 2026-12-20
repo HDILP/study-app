@@ -95,6 +95,11 @@ export interface Work {
   readonly vocabulary?: readonly VocabularyEntry[];
 }
 
+export interface Migration {
+  readonly from: string;
+  readonly to: string;
+}
+
 export interface ContentPack {
   readonly schema: "study-app/pack@1";
   readonly id: string;
@@ -104,6 +109,7 @@ export interface ContentPack {
   readonly books: Readonly<Record<string, BookInfo>>;
   readonly units: Readonly<Record<string, UnitInfo>>;
   readonly works: readonly Work[];
+  readonly migrations: readonly Migration[];
 }
 
 export interface WorkSummary {
@@ -119,6 +125,37 @@ export interface WorkSummary {
   readonly sentences: readonly string[];
   readonly vocabulary?: readonly VocabularyEntry[];
 }
+
+export type ResolvedUnit =
+  | {
+      readonly kind: "sentence";
+      readonly unitId: string;
+      readonly anchor: string;
+      readonly work: Work;
+      readonly sentence: Sentence;
+    }
+  | {
+      readonly kind: "annotation";
+      readonly unitId: string;
+      readonly anchor: string;
+      readonly work: Work;
+      readonly sentence: Sentence;
+      readonly annotation: Annotation;
+    }
+  | {
+      readonly kind: "translation";
+      readonly unitId: string;
+      readonly anchor: string;
+      readonly work: Work;
+      readonly sentence: Sentence;
+    }
+  | {
+      readonly kind: "word" | "phrase";
+      readonly unitId: string;
+      readonly anchor: string;
+      readonly work: Work;
+      readonly entry: VocabularyEntry;
+    };
 
 export type Cue =
   | { readonly kind: "title-author"; readonly title: string; readonly author: string }

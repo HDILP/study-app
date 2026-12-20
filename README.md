@@ -21,11 +21,12 @@ npm run dev        # 启动 Web 开发服务器
 npm test           # 运行核心库测试（Vitest）
 npm run typecheck  # 检查全部包的 TypeScript 类型
 npm run build      # 构建 Web 静态站点
+npm run convert -- <输入目录> [输出文件]  # 把创作格式转成运行时 JSON
 ```
 
 ## 运行时内容包 JSON
 
-客户端只接受运行时 JSON（创作格式的转换由后续任务实现）。最小结构如下：
+客户端只接受运行时 JSON（由创作格式经转换脚本生成，完整格式见 [docs/formats/content-pack.md](docs/formats/content-pack.md)）。最小结构如下：
 
 ```json
 {
