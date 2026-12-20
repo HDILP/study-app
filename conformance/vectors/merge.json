@@ -1,0 +1,375 @@
+{
+  "schema": "study-app/conformance@1",
+  "suite": "merge",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "merge/sorts-by-unit-and-time",
+      "kind": "merge-states",
+      "description": "合并两台设备的复习记录：按 unitId 升序、reviewedAt 升序排列",
+      "input": {
+        "a": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+              "reviewedAt": "2026-01-02T10:00:00.000Z",
+              "rating": "remember"
+            },
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-02T10:00:00.000Z",
+              "rating": "forgot"
+            }
+          ]
+        },
+        "b": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-01T10:00:00.000Z",
+              "rating": "remember"
+            },
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+              "reviewedAt": "2026-01-03T10:00:00.000Z",
+              "rating": "wrong"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-01T10:00:00.000Z",
+              "rating": "remember"
+            },
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-02T10:00:00.000Z",
+              "rating": "forgot"
+            },
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+              "reviewedAt": "2026-01-02T10:00:00.000Z",
+              "rating": "remember"
+            },
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+              "reviewedAt": "2026-01-03T10:00:00.000Z",
+              "rating": "wrong"
+            }
+          ],
+          "characterErrors": []
+        },
+        "inputsUnchanged": true
+      }
+    },
+    {
+      "id": "merge/same-day-latest-wins",
+      "kind": "merge-states",
+      "description": "同一复习单元同一 UTC 日期只保留时间最晚的一条，不同日期都保留",
+      "input": {
+        "a": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-02T09:00:00.000Z",
+              "rating": "remember"
+            },
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-02T08:00:00.000Z",
+              "rating": "forgot"
+            },
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-04T11:00:00.000Z",
+              "rating": "remember"
+            }
+          ]
+        },
+        "b": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-02T10:00:00.000Z",
+              "rating": "wrong"
+            },
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-03T09:00:00.000Z",
+              "rating": "remember"
+            },
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-04T10:00:00.000Z",
+              "rating": "forgot"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-02T10:00:00.000Z",
+              "rating": "wrong"
+            },
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-03T09:00:00.000Z",
+              "rating": "remember"
+            },
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-04T11:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "characterErrors": []
+        },
+        "inputsUnchanged": true
+      }
+    },
+    {
+      "id": "merge/different-utc-days-kept",
+      "kind": "merge-states",
+      "description": "按 UTC 日期去重：跨 UTC 零点的两条记录都保留",
+      "input": {
+        "a": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-02T23:30:00.000Z",
+              "rating": "remember"
+            }
+          ]
+        },
+        "b": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-03T00:30:00.000Z",
+              "rating": "forgot"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-02T23:30:00.000Z",
+              "rating": "remember"
+            },
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-03T00:30:00.000Z",
+              "rating": "forgot"
+            }
+          ],
+          "characterErrors": []
+        },
+        "inputsUnchanged": true
+      }
+    },
+    {
+      "id": "merge/same-timestamp-second-arg-wins",
+      "kind": "merge-states",
+      "description": "同一复习单元同一天同一时间的两条记录保留第二个参数（导入状态）的评分",
+      "input": {
+        "a": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-02T10:00:00.000Z",
+              "rating": "remember"
+            }
+          ]
+        },
+        "b": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-02T10:00:00.000Z",
+              "rating": "forgot"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-02T10:00:00.000Z",
+              "rating": "forgot"
+            }
+          ],
+          "characterErrors": []
+        },
+        "inputsUnchanged": true
+      }
+    },
+    {
+      "id": "merge/same-timestamp-reverse-second-arg-wins",
+      "kind": "merge-states",
+      "description": "同时间并列时交换参数顺序后同样保留第二个参数的评分",
+      "input": {
+        "a": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-02T10:00:00.000Z",
+              "rating": "forgot"
+            }
+          ]
+        },
+        "b": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-02T10:00:00.000Z",
+              "rating": "remember"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-02T10:00:00.000Z",
+              "rating": "remember"
+            }
+          ],
+          "characterErrors": []
+        },
+        "inputsUnchanged": true
+      }
+    },
+    {
+      "id": "merge/character-errors-dedup-earliest",
+      "kind": "merge-states",
+      "description": "错字按派生单元 id 去重，保留 markedAt 最早的一条",
+      "input": {
+        "a": {
+          "schema": "study-app/state@1",
+          "reviews": [],
+          "characterErrors": [
+            {
+              "sentenceUnitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "charIndex": 3,
+              "char": "月",
+              "markedAt": "2026-01-02T10:00:00.000Z"
+            }
+          ]
+        },
+        "b": {
+          "schema": "study-app/state@1",
+          "reviews": [],
+          "characterErrors": [
+            {
+              "sentenceUnitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "charIndex": 3,
+              "char": "月",
+              "markedAt": "2026-01-02T09:00:00.000Z"
+            },
+            {
+              "sentenceUnitId": "chinese/bx1/u1/jing-ye-si/s2",
+              "charIndex": 0,
+              "char": "举",
+              "markedAt": "2026-01-03T09:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [],
+          "characterErrors": [
+            {
+              "sentenceUnitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "charIndex": 3,
+              "char": "月",
+              "markedAt": "2026-01-02T09:00:00.000Z"
+            },
+            {
+              "sentenceUnitId": "chinese/bx1/u1/jing-ye-si/s2",
+              "charIndex": 0,
+              "char": "举",
+              "markedAt": "2026-01-03T09:00:00.000Z"
+            }
+          ]
+        },
+        "inputsUnchanged": true
+      }
+    },
+    {
+      "id": "merge/empty-state-with-imported",
+      "kind": "merge-states",
+      "description": "空状态与导入状态合并得到导入状态的内容，且不修改输入",
+      "input": {
+        "a": {
+          "schema": "study-app/state@1",
+          "reviews": []
+        },
+        "b": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-01T10:00:00.000Z",
+              "rating": "remember"
+            },
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+              "reviewedAt": "2026-01-02T10:00:00.000Z",
+              "rating": "wrong"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "reviewedAt": "2026-01-01T10:00:00.000Z",
+              "rating": "remember"
+            },
+            {
+              "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+              "reviewedAt": "2026-01-02T10:00:00.000Z",
+              "rating": "wrong"
+            }
+          ],
+          "characterErrors": []
+        },
+        "inputsUnchanged": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,165 @@
+{
+  "schema": "study-app/conformance@1",
+  "suite": "clock-skew",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "clock-skew/past-and-now-not-skewed",
+      "kind": "clock-skew",
+      "description": "过去和恰好等于当前时间的记录不报时钟偏离",
+      "input": {
+        "reviews": [
+          {
+            "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+            "reviewedAt": "2026-01-10T11:00:00.000Z",
+            "rating": "remember"
+          },
+          {
+            "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+            "reviewedAt": "2026-01-10T12:00:00.000Z",
+            "rating": "forgot"
+          }
+        ],
+        "now": "2026-01-10T12:00:00.000Z"
+      },
+      "expect": {
+        "skewed": false,
+        "maxFutureSkewMs": 0,
+        "futureRecordCount": 0,
+        "message": "null"
+      }
+    },
+    {
+      "id": "clock-skew/within-default-tolerance-not-skewed",
+      "kind": "clock-skew",
+      "description": "超前不超过默认 5 分钟容差（含边界）不报偏离",
+      "input": {
+        "reviews": [
+          {
+            "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+            "reviewedAt": "2026-01-10T12:03:00.000Z",
+            "rating": "remember"
+          },
+          {
+            "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+            "reviewedAt": "2026-01-10T12:05:00.000Z",
+            "rating": "wrong"
+          }
+        ],
+        "now": "2026-01-10T12:00:00.000Z"
+      },
+      "expect": {
+        "skewed": false,
+        "maxFutureSkewMs": 0,
+        "futureRecordCount": 0,
+        "message": "null"
+      }
+    },
+    {
+      "id": "clock-skew/future-beyond-default-tolerance-skewed",
+      "kind": "clock-skew",
+      "description": "超过默认容差的未来记录触发偏离：统计条数、最大超前毫秒数并给出提示文案",
+      "input": {
+        "reviews": [
+          {
+            "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+            "reviewedAt": "2026-01-10T12:06:00.000Z",
+            "rating": "remember"
+          },
+          {
+            "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+            "reviewedAt": "2026-01-10T11:00:00.000Z",
+            "rating": "forgot"
+          },
+          {
+            "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+            "reviewedAt": "2026-01-10T13:00:00.000Z",
+            "rating": "wrong"
+          }
+        ],
+        "now": "2026-01-10T12:00:00.000Z"
+      },
+      "expect": {
+        "skewed": true,
+        "maxFutureSkewMs": 3600000,
+        "futureRecordCount": 2,
+        "message": "text"
+      }
+    },
+    {
+      "id": "clock-skew/counts-only-records-beyond-tolerance",
+      "kind": "clock-skew",
+      "description": "在容差内的未来记录不计入 futureRecordCount，最大超前时间取超出容差记录的最大值",
+      "input": {
+        "reviews": [
+          {
+            "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+            "reviewedAt": "2026-01-10T12:01:00.000Z",
+            "rating": "remember"
+          },
+          {
+            "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+            "reviewedAt": "2026-01-10T12:06:00.000Z",
+            "rating": "remember"
+          },
+          {
+            "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+            "reviewedAt": "2026-01-10T12:11:00.000Z",
+            "rating": "remember"
+          }
+        ],
+        "now": "2026-01-10T12:00:00.000Z"
+      },
+      "expect": {
+        "skewed": true,
+        "maxFutureSkewMs": 660000,
+        "futureRecordCount": 2,
+        "message": "text"
+      }
+    },
+    {
+      "id": "clock-skew/custom-tolerance-60s-skewed",
+      "kind": "clock-skew",
+      "description": "自定义 60 秒容差下超前 2 分钟报偏离",
+      "input": {
+        "reviews": [
+          {
+            "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+            "reviewedAt": "2026-01-10T12:02:00.000Z",
+            "rating": "remember"
+          }
+        ],
+        "now": "2026-01-10T12:00:00.000Z",
+        "toleranceMs": 60000
+      },
+      "expect": {
+        "skewed": true,
+        "maxFutureSkewMs": 120000,
+        "futureRecordCount": 1,
+        "message": "text"
+      }
+    },
+    {
+      "id": "clock-skew/custom-tolerance-120s-boundary-not-skewed",
+      "kind": "clock-skew",
+      "description": "自定义容差恰好等于超前时间时不报偏离（严格大于才报）",
+      "input": {
+        "reviews": [
+          {
+            "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+            "reviewedAt": "2026-01-10T12:02:00.000Z",
+            "rating": "remember"
+          }
+        ],
+        "now": "2026-01-10T12:00:00.000Z",
+        "toleranceMs": 120000
+      },
+      "expect": {
+        "skewed": false,
+        "maxFutureSkewMs": 0,
+        "futureRecordCount": 0,
+        "message": "null"
+      }
+    }
+  ]
+}
