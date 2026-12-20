@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main, v1]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  core-and-web:
+    name: Core, Web, Conformance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test (core + web)
+        run: npm test
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build web
+        run: npm run build
+
+      - name: Conformance suite
+        run: npm run conformance
+
+  legacy-android:
+    name: Legacy Android (API 19) tests + APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android API 19 and build-tools 34
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-19" "build-tools;34.0.0"
+
+      - name: Ensure ANDROID_HOME
+        run: echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Legacy JVM tests + SQLite subset check + modern parser check
+        run: bash legacy-android/test.sh
+
+      - name: Build legacy signed APK (v1 + v2)
+        run: bash legacy-android/build.sh
+
+      - name: Upload legacy APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: legacy-android-apk
+          path: legacy-android/build/legacy-app.apk
+          retention-days: 14

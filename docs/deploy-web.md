@@ -18,7 +18,7 @@
 
 > 部署需要 Vercel 账号与 Git 仓库访问权限，本仓库不包含也不应提交任何 Vercel 凭据。以下步骤在 Vercel 控制台或已登录的 Vercel CLI 中人工执行。
 
-1. 把仓库推送到 GitHub / GitLab / Bitbucket（Vercel 需要能读取该仓库）。
+1. 把仓库推送到 GitHub / GitLab / Bitbucket（Vercel 需要能读取该仓库）。接入后 Vercel 会在每次 push 时自动构建与部署，编译本身不占用 GitHub Actions 配额。
 2. 登录 <https://vercel.com>，选择 **Add New… → Project**，导入这个仓库。
 3. 项目设置确认：
    - **Root Directory**：仓库根目录（`./`），不要选 `apps/web`，否则读不到根目录的 `vercel.json` 和 workspace 依赖。

@@ -105,6 +105,23 @@ npm run package:android
 - `apps/mobile/android/`：Capacitor 生成的 Android 工程，`app_name` 与 `applicationId` 已按上面的配置生成。默认启动图标沿用 Capacitor 模板，需要时可替换 `app/src/main/res/mipmap-*` 下的资源。
 - `apps/mobile/package.json`：`build:web`、`sync`、`package`、`add:android`、`open:android` 脚本与 Capacitor 依赖。
 
+## GitHub Actions CI
+
+仓库的 `.github/workflows/` 把大部分测试与编译放到 GitHub 托管 runner 上执行，产物通过 Actions artifact 上传（保留 14 天）：
+
+| 工作流 | 触发 | Job | 产物 / 校验 |
+| --- | --- | --- | --- |
+| `ci.yml` | push 到 `main` / `v1`、PR、手动 | `core-and-web` | `npm test`、`npm run typecheck`、`npm run build`、`npm run conformance` |
+| `ci.yml` | 同上 | `legacy-android` | `bash legacy-android/test.sh`、`bash legacy-android/build.sh`，上传 `legacy-android-apk` |
+| `package.yml` | push 到 `main` / `v1`、`v*` 标签、手动 | `web` | `apps/web/dist` → `web-dist` |
+| `package.yml` | 同上 | `legacy-android` | Android 4.4 双签名 APK → `legacy-android-apk` |
+| `package.yml` | 同上 | `android-capacitor` | `npm run package:android` + `./gradlew assembleDebug` → `android-debug-apk` |
+| `package.yml` | 同上 | `windows-desktop` | `npm run package:desktop`（Tauri NSIS + MSI）→ `windows-desktop` |
+
+- 工具链由 runner 准备：Node 22、JDK 17/21、Android SDK（`platforms;android-19` + `build-tools;34.0.0` 供 legacy 端；`platforms;android-36` + `build-tools;36.0.0` 供 Capacitor 端）、Windows runner 自带 MSVC 与 WebView2，Rust 稳定版由 `dtolnay/rust-toolchain` 安装。
+- `package.yml` 只上传调试 / 临时签名产物（legacy 端每次用构建脚本生成临时 keystore）；正式发布签名密钥不入库，需要在自己的构建中配置。
+- 网页版部署仍由 Vercel 通过 GitHub 仓库集成或人工执行（见 `docs/deploy-web.md`），仓库不保存 Vercel 凭据。
+
 ## 沙箱验证情况
 
 以下内容已在本次实现中静态 / 部分验证（2026-12-20）：
