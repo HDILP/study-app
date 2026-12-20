@@ -7,8 +7,8 @@
 ## 目录
 
 - `packages/core`：TypeScript 核心库（内容包解析、学习状态、复习队列），不含界面和存储。
-- `apps/web`：React + Vite 的 Web UI，当前把内容包与学习状态保存在页面内存中。
-- `docs/`：ADR 与 Agent 约定；领域词汇表是仓库根目录的 `GLOSSARY.md`。
+- `apps/web`：React + Vite 的 Web UI，内容包与学习状态保存在浏览器 localStorage，刷新页面不丢。
+- `docs/`：ADR、Agent 约定与[网页版部署说明](docs/deploy-web.md)；领域词汇表是仓库根目录的 `GLOSSARY.md`。
 - `.scratch/`：本地 markdown 任务与 spec。
 
 内容包不进代码仓库（ADR-0002），仓库只包含代码和格式定义。

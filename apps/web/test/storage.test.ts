@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import { createEmptyState, importContentPack, recordReview } from "@study-app/core";
+import {
+  loadContentPack,
+  loadLearningState,
+  saveContentPack,
+  saveLearningState,
+  type KeyValueStorage,
+} from "../src/storage.ts";
+
+function createFakeStorage(initial: Record<string, string> = {}): KeyValueStorage & {
+  data: Map<string, string>;
+} {
+  const data = new Map(Object.entries(initial));
+  return {
+    data,
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => {
+      data.set(key, value);
+    },
+  };
+}
+
+function createPackJson(): string {
+  return JSON.stringify({
+    schema: "study-app/pack@1",
+    id: "minimal",
+    name: "最小内容包",
+    version: "1.0.0",
+    license: "CC0-1.0",
+    books: { bx1: { subject: "chinese", name: "统编版必修上册" } },
+    units: { "bx1/u1": { name: "第一单元" } },
+    works: [
+      {
+        id: "jing-ye-si",
+        subject: "chinese",
+        book: "bx1",
+        unit: "u1",
+        title: "静夜思",
+        author: "李白",
+        kind: "poem",
+        sentences: [
+          { anchor: "s1", text: "床前明月光，疑是地上霜。" },
+          { anchor: "s2", text: "举头望明月，低头思故乡。" },
+        ],
+      },
+    ],
+  });
+}
+
+describe("Web 本地持久化", () => {
+  it("保存内容包 JSON 原文并在重新加载时读回可用内容包", () => {
+    const storage = createFakeStorage();
+    const raw = createPackJson();
+
+    saveContentPack(raw, storage);
+
+    expect(storage.data.get("study-app.pack")).toBe(raw);
+    const loaded = loadContentPack(storage);
+    expect(loaded).toEqual(importContentPack(raw));
+  });
+
+  it("没有内容包或内容包数据损坏时忽略坏数据", () => {
+    expect(loadContentPack(createFakeStorage())).toBeNull();
+    expect(loadContentPack(createFakeStorage({ "study-app.pack": "{not json" }))).toBeNull();
+    expect(
+      loadContentPack(createFakeStorage({ "study-app.pack": JSON.stringify({ schema: "other" }) })),
+    ).toBeNull();
+  });
+
+  it("保存学习状态并在重新加载时保留已记录的评分", () => {
+    const storage = createFakeStorage();
+    const pack = importContentPack(createPackJson());
+    const unitId = "chinese/bx1/u1/jing-ye-si/s1";
+    const state = recordReview(pack, createEmptyState(), unitId, "remember", "2026-12-20T03:00:00.000Z");
+
+    saveLearningState(state, storage);
+
+    expect(JSON.parse(storage.data.get("study-app.state")!)).toEqual({
+      schema: "study-app/state@1",
+      reviews: [{ unitId, reviewedAt: "2026-12-20T03:00:00.000Z", rating: "remember" }],
+    });
+    expect(loadLearningState(storage)).toEqual(state);
+  });
+
+  it("没有学习状态或学习状态数据损坏时回退为空状态", () => {
+    const storage = createFakeStorage({
+      "study-app.state": JSON.stringify({
+        schema: "study-app/state@1",
+        reviews: [{ unitId: "x", reviewedAt: "not-a-date", rating: "remember" }],
+      }),
+    });
+
+    expect(loadLearningState(createFakeStorage())).toEqual(createEmptyState());
+    expect(loadLearningState(storage)).toEqual(createEmptyState());
+    expect(loadLearningState(createFakeStorage({ "study-app.state": "{" }))).toEqual(createEmptyState());
+    expect(
+      loadLearningState(
+        createFakeStorage({
+          "study-app.state": JSON.stringify({ schema: "other", reviews: [] }),
+        }),
+      ),
+    ).toEqual(createEmptyState());
+  });
+
+  it("存储不可用或写入失败时不抛出错误", () => {
+    const broken: KeyValueStorage = {
+      getItem: () => {
+        throw new Error("storage blocked");
+      },
+      setItem: () => {
+        throw new Error("quota exceeded");
+      },
+    };
+
+    expect(loadContentPack(broken)).toBeNull();
+    expect(loadLearningState(broken)).toEqual(createEmptyState());
+    expect(() => saveContentPack(createPackJson(), broken)).not.toThrow();
+    expect(() => saveLearningState(createEmptyState(), broken)).not.toThrow();
+  });
+});
