@@ -78,6 +78,7 @@ export default function App() {
   function handleStateImport(jsonText: string): ImportResult {
     try {
       const parsed = parseLearningState(jsonText);
+      saveLearningState(parsed.state);
       setState(parsed.state);
       return { ok: true };
     } catch (error) {
