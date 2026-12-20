@@ -19,7 +19,7 @@ export function recordReview(
   rating: Rating,
   reviewedAt: string | Date,
 ): LearningState {
-  if (rating !== "remember" && rating !== "forgot") {
+  if (rating !== "remember" && rating !== "forgot" && rating !== "wrong") {
     throw new ReviewError(`未知的评分：${String(rating)}`);
   }
   if (!findUnit(pack, unitId)) {
@@ -37,5 +37,6 @@ export function recordReview(
   return {
     schema: state.schema,
     reviews: [...state.reviews, record],
+    ...(state.characterErrors !== undefined ? { characterErrors: state.characterErrors } : {}),
   };
 }

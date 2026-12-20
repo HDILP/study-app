@@ -103,6 +103,37 @@ p {
   padding: 4px 12px;
 }
 
+.state-transfer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.state-transfer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.state-transfer .error-banner,
+.state-transfer .status-banner {
+  margin-top: 0;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+}
+
+.status-banner {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--green-soft);
+  color: var(--green);
+  border: 1px solid rgba(47, 107, 79, 0.25);
+  font-size: 0.9rem;
+}
+
 .eyebrow {
   color: var(--accent);
   font-size: 0.78rem;
@@ -424,6 +455,11 @@ summary:focus-visible {
   color: var(--amber);
 }
 
+.rating-pill.wrong {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
 .walk-page {
   animation: rise 220ms ease-out;
 }
@@ -607,6 +643,11 @@ summary:focus-visible {
 @media (max-width: 560px) {
   .app-shell {
     padding: 20px 14px 48px;
+  }
+
+  .header-actions,
+  .state-transfer {
+    align-items: flex-start;
   }
 
   .import-panel,
