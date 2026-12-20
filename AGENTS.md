@@ -4,7 +4,7 @@ Guidance for AI coding agents working in this repository.
 
 ## Project
 
-TypeScript workspace: `packages/core` is the core library; `apps/web` is the React + Vite UI.
+TypeScript workspace: `packages/core` is the core library; `apps/web` is the React + Vite UI. `apps/desktop` (Tauri) and `apps/mobile` (Capacitor) are packaging shells around the same `apps/web` build; do not copy UI into them. See `docs/packaging.md`.
 Run commands (`npm test`, `npm run typecheck`, `npm run build`, `npm run dev`), the runtime content pack format, and the current state are documented in `README.md`.
 
 ## Agent skills

@@ -11,7 +11,10 @@
     "typecheck": "npm run typecheck -ws --if-present",
     "build": "npm run build -w @study-app/web",
     "dev": "npm run dev -w @study-app/web",
-    "convert": "node scripts/convert-pack.ts"
+    "convert": "node scripts/convert-pack.ts",
+    "dev:desktop": "npm run dev -w @study-app/desktop",
+    "package:desktop": "npm run package -w @study-app/desktop",
+    "package:android": "npm run package -w @study-app/mobile"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -1,0 +1,12 @@
+[package]
+name = "study-app-desktop"
+version = "0.1.0"
+description = "复习的 Windows 桌面端"
+authors = ["study-app"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
