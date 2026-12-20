@@ -8,7 +8,7 @@ import {
 import { MarkableAnswer } from "./MarkableAnswer";
 import { maskEnglishAnswer, maskSentence } from "./cloze";
 import { sentenceUnitIdForItem } from "./characterErrors";
-import { CueBody, cueLabel } from "./CueView";
+import { CueBody, answerLabel, cueLabel } from "./CueView";
 import { RATING_LABEL } from "./labels";
 
 interface SequentialWalkProps {
@@ -53,7 +53,6 @@ export function SequentialWalk({
   const shownRating = rating === null ? null : RATING_LABEL[rating];
   const revealed = shownRating !== null;
   const isLast = index + 1 >= total;
-  const isSentenceCloze = cue.kind !== "meaning";
   const sentenceUnitId = sentenceUnitIdForItem(pack, item.unitId);
   const canMarkErrors = rating === "wrong" && errorMarkingEnabled && sentenceUnitId !== null;
 
@@ -95,7 +94,7 @@ export function SequentialWalk({
       </section>
 
       <section className={`cloze-card${revealed ? " revealed" : ""}`} aria-label="当前内容">
-        <p className="label">{revealed ? "答案" : isSentenceCloze ? "当前句 · 整句挖空" : "当前单词 · 挖空"}</p>
+        <p className="label">{revealed ? "答案" : answerLabel(cue)}</p>
         {revealed ? (
           canMarkErrors && sentenceUnitId ? (
             <MarkableAnswer
