@@ -1,8 +1,12 @@
 import type {
+  Annotation,
   BookInfo,
   ContentPack,
+  Migration,
+  ResolvedUnit,
   Sentence,
   UnitInfo,
+  VocabularyEntry,
   Work,
   WorkSummary,
 } from "./types.ts";
@@ -16,6 +20,10 @@ export class ContentPackError extends Error {
 
 type Dict = Record<string, unknown>;
 
+const CODE_PATTERN = /^[a-z0-9]+$/;
+const SLUG_PATTERN = /^[a-z0-9-]+$/;
+const ANNOTATION_ANCHOR_PATTERN = /^[a-z0-9]+\.[a-z0-9]+$/;
+
 function isDict(value: unknown): value is Dict {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -26,6 +34,15 @@ function requireString(source: Dict, key: string, where: string): string {
     throw new ContentPackError(`${where} 缺少非空字符串字段 ${key}`);
   }
   return value;
+}
+
+function optionalString(source: Dict, key: string, where: string): string | undefined {
+  const value = source[key];
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string") {
+    throw new ContentPackError(`${where} 的字段 ${key} 必须是字符串`);
+  }
+  return value.trim() === "" ? undefined : value;
 }
 
 function parseCodeTable<T>(
@@ -48,37 +65,179 @@ function parseCodeTable<T>(
 }
 
 function parseBooks(raw: unknown): Record<string, BookInfo> {
-  return parseCodeTable(raw, "books", (value, where) => ({
-    subject: requireString(value, "subject", where),
-    name: requireString(value, "name", where),
-  }));
+  return parseCodeTable(raw, "books", (value, where) => {
+    const subject = requireString(value, "subject", where);
+    if (subject !== "chinese" && subject !== "english") {
+      throw new ContentPackError(`${where} 的科目代号不支持：${subject}`);
+    }
+    return {
+      subject,
+      name: requireString(value, "name", where),
+    };
+  });
 }
 
-function parseUnits(raw: unknown): Record<string, UnitInfo> {
-  return parseCodeTable(raw, "units", (value, where) => ({
+function parseUnits(raw: unknown, books: Record<string, BookInfo>): Record<string, UnitInfo> {
+  const units = parseCodeTable(raw, "units", (value, where) => ({
     name: requireString(value, "name", where),
   }));
+  for (const key of Object.keys(units)) {
+    const separator = key.indexOf("/");
+    if (separator <= 0 || separator === key.length - 1 || key.indexOf("/", separator + 1) !== -1) {
+      throw new ContentPackError(`单元代号格式应为 <教材代号>/<单元代号>：${key}`);
+    }
+    const book = key.slice(0, separator);
+    if (!books[book]) {
+      throw new ContentPackError(`单元代号 ${key} 引用了不存在的教材代号：${book}`);
+    }
+  }
+  return units;
 }
 
-function parseSentences(raw: unknown, where: string): Sentence[] {
+function parseAnnotations(
+  raw: unknown,
+  sentenceAnchor: string,
+  where: string,
+  seenAnchors: Set<string>,
+): Annotation[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) {
+    throw new ContentPackError(`${where}.annotations 必须是数组`);
+  }
+  return raw.map((item, index) => {
+    const annotationWhere = `${where}.annotations[${index}]`;
+    if (!isDict(item)) {
+      throw new ContentPackError(`${annotationWhere} 必须是对象`);
+    }
+    const anchor = requireString(item, "anchor", annotationWhere);
+    if (!ANNOTATION_ANCHOR_PATTERN.test(anchor)) {
+      throw new ContentPackError(`${annotationWhere} 的注释锚点格式无效：${anchor}`);
+    }
+    if (!anchor.startsWith(`${sentenceAnchor}.`)) {
+      throw new ContentPackError(
+        `${annotationWhere} 的注释锚点 ${anchor} 前缀与所在句子锚点 ${sentenceAnchor} 不一致`,
+      );
+    }
+    if (seenAnchors.has(anchor)) {
+      throw new ContentPackError(`作品内注释锚点重复：${anchor}`);
+    }
+    seenAnchors.add(anchor);
+    return {
+      anchor,
+      term: requireString(item, "term", annotationWhere),
+      text: requireString(item, "text", annotationWhere),
+    };
+  });
+}
+
+function parseChineseSentences(raw: unknown, where: string): Sentence[] {
   if (!Array.isArray(raw) || raw.length === 0) {
     throw new ContentPackError(`${where}.sentences 必须是非空数组`);
   }
-  const seen = new Set<string>();
+  const seenSentenceAnchors = new Set<string>();
+  const seenAnnotationAnchors = new Set<string>();
   const sentences: Sentence[] = [];
   raw.forEach((item, index) => {
+    const sentenceWhere = `${where}.sentences[${index}]`;
     if (!isDict(item)) {
-      throw new ContentPackError(`${where}.sentences[${index}] 必须是对象`);
+      throw new ContentPackError(`${sentenceWhere} 必须是对象`);
     }
-    const anchor = requireString(item, "anchor", `${where}.sentences[${index}]`);
-    const text = requireString(item, "text", `${where}.sentences[${index}]`);
-    if (seen.has(anchor)) {
+    const anchor = requireString(item, "anchor", sentenceWhere);
+    if (!CODE_PATTERN.test(anchor)) {
+      throw new ContentPackError(`${sentenceWhere} 的句子锚点格式无效：${anchor}`);
+    }
+    const text = requireString(item, "text", sentenceWhere);
+    if (seenSentenceAnchors.has(anchor)) {
       throw new ContentPackError(`${where} 内句子锚点重复：${anchor}`);
     }
-    seen.add(anchor);
-    sentences.push({ anchor, text });
+    seenSentenceAnchors.add(anchor);
+
+    const annotations = parseAnnotations(item.annotations, anchor, sentenceWhere, seenAnnotationAnchors);
+    let translation: string | undefined;
+    if (item.translation !== undefined) {
+      translation = requireString(item, "translation", sentenceWhere);
+    }
+
+    const sentence: Sentence = {
+      anchor,
+      text,
+      ...(annotations !== undefined ? { annotations } : {}),
+      ...(translation !== undefined ? { translation } : {}),
+    };
+    sentences.push(sentence);
   });
   return sentences;
+}
+
+function parseEnglishVocabulary(
+  raw: unknown,
+  expectedPrefix: "w" | "p",
+  where: string,
+): VocabularyEntry[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw new ContentPackError(`${where}.vocabulary 必须是非空数组`);
+  }
+  const seenAnchors = new Set<string>();
+  const vocabulary: VocabularyEntry[] = [];
+  raw.forEach((item, index) => {
+    const entryWhere = `${where}.vocabulary[${index}]`;
+    if (!isDict(item)) {
+      throw new ContentPackError(`${entryWhere} 必须是对象`);
+    }
+    const anchor = requireString(item, "anchor", entryWhere);
+    if (!CODE_PATTERN.test(anchor) || !anchor.startsWith(expectedPrefix)) {
+      throw new ContentPackError(
+        `${entryWhere} 的词条锚点必须以 ${expectedPrefix} 开头且只含小写字母和数字：${anchor}`,
+      );
+    }
+    if (seenAnchors.has(anchor)) {
+      throw new ContentPackError(`${where} 内词条锚点重复：${anchor}`);
+    }
+    seenAnchors.add(anchor);
+
+    const phonetic = optionalString(item, "phonetic", entryWhere);
+    const pos = optionalString(item, "pos", entryWhere);
+    vocabulary.push({
+      anchor,
+      term: requireString(item, "term", entryWhere),
+      meaning: requireString(item, "meaning", entryWhere),
+      ...(phonetic !== undefined ? { phonetic } : {}),
+      ...(pos !== undefined ? { pos } : {}),
+    });
+  });
+  return vocabulary;
+}
+
+function parseEmptyEnglishSentences(raw: unknown, where: string): [] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) {
+    throw new ContentPackError(`${where}.sentences 必须是数组`);
+  }
+  if (raw.length > 0) {
+    throw new ContentPackError(`${where}.sentences 在英语词表作品中必须为空数组`);
+  }
+  return [];
+}
+
+function parseMigrations(raw: unknown): Migration[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) {
+    throw new ContentPackError("内容包的 migrations 必须是数组");
+  }
+  const seenFrom = new Set<string>();
+  return raw.map((item, index) => {
+    const where = `migrations[${index}]`;
+    if (!isDict(item)) {
+      throw new ContentPackError(`${where} 必须是对象`);
+    }
+    const from = requireString(item, "from", where);
+    const to = requireString(item, "to", where);
+    if (seenFrom.has(from)) {
+      throw new ContentPackError(`迁移表的 from 重复：${from}`);
+    }
+    seenFrom.add(from);
+    return { from, to };
+  });
 }
 
 function parseWorks(
@@ -98,11 +257,15 @@ function parseWorks(
     }
     const workSlug = requireString(item, "id", where);
     const subject = requireString(item, "subject", where);
+    if (subject !== "chinese" && subject !== "english") {
+      throw new ContentPackError(`${where} 的科目代号不支持：${subject}`);
+    }
     const book = requireString(item, "book", where);
     const unit = requireString(item, "unit", where);
     const title = requireString(item, "title", where);
     const author = requireString(item, "author", where);
-    const kind = typeof item.kind === "string" && item.kind.trim() !== "" ? item.kind : "poem";
+    const kind =
+      typeof item.kind === "string" && item.kind.trim() !== "" ? item.kind : "poem";
 
     const bookInfo = books[book];
     if (!bookInfo) {
@@ -114,6 +277,36 @@ function parseWorks(
     const unitKey = `${book}/${unit}`;
     if (!units[unitKey]) {
       throw new ContentPackError(`${where} 引用了不存在的单元代号：${unitKey}`);
+    }
+
+    const isEnglish = subject === "english";
+    let sentences: Sentence[];
+    let vocabulary: VocabularyEntry[] | undefined;
+
+    if (isEnglish) {
+      if (kind !== "word-list" && kind !== "phrase-list") {
+        throw new ContentPackError(`${where} 的英语作品 kind 必须是 word-list 或 phrase-list：${kind}`);
+      }
+      const expectedSlug = kind === "word-list" ? "words" : "phrases";
+      if (workSlug !== expectedSlug) {
+        throw new ContentPackError(`${where} 的英语作品代号必须是 ${expectedSlug}：${workSlug}`);
+      }
+      sentences = parseEmptyEnglishSentences(item.sentences, where);
+      vocabulary = parseEnglishVocabulary(
+        item.vocabulary,
+        kind === "word-list" ? "w" : "p",
+        where,
+      );
+    } else {
+      if (kind !== "poem" && kind !== "prose") {
+        throw new ContentPackError(`${where} 的中文作品 kind 必须是 poem 或 prose：${kind}`);
+      }
+      if (!SLUG_PATTERN.test(workSlug)) {
+        throw new ContentPackError(
+          `${where} 的作品代号只能包含小写字母、数字和连字符：${workSlug}`,
+        );
+      }
+      sentences = parseChineseSentences(item.sentences, where);
     }
 
     const id = `${subject}/${book}/${unit}/${workSlug}`;
@@ -130,7 +323,8 @@ function parseWorks(
       title,
       author,
       kind,
-      sentences: parseSentences(item.sentences, where),
+      sentences,
+      ...(vocabulary !== undefined ? { vocabulary } : {}),
     });
   });
   return works;
@@ -149,10 +343,21 @@ function parseContentPack(value: unknown): ContentPack {
   const version = requireString(value, "version", "内容包");
   const license = requireString(value, "license", "内容包");
   const books = parseBooks(value.books);
-  const units = parseUnits(value.units);
+  const units = parseUnits(value.units, books);
   const works = parseWorks(value.works, books, units);
+  const migrations = parseMigrations(value.migrations);
 
-  return { schema: "study-app/pack@1", id, name, version, license, books, units, works };
+  return {
+    schema: "study-app/pack@1",
+    id,
+    name,
+    version,
+    license,
+    books,
+    units,
+    works,
+    migrations,
+  };
 }
 
 export function importContentPack(jsonText: string): ContentPack {
@@ -165,7 +370,14 @@ export function importContentPack(jsonText: string): ContentPack {
   return parseContentPack(parsed);
 }
 
+export function isVocabularyWork(work: Work): boolean {
+  return work.kind === "word-list" || work.kind === "phrase-list";
+}
+
 export function unitIdFor(work: Work, anchor: string): string {
+  if (work.subject === "english" || isVocabularyWork(work)) {
+    return `${work.subject}/${work.book}/${work.unit}/${anchor}`;
+  }
   return `${work.id}/${anchor}`;
 }
 
@@ -173,18 +385,102 @@ export function findWork(pack: ContentPack, workId: string): Work | undefined {
   return pack.works.find((work) => work.id === workId);
 }
 
-export function findUnit(
-  pack: ContentPack,
-  unitId: string,
-): { work: Work; sentence: Sentence } | undefined {
+export function resolveUnit(pack: ContentPack, unitId: string): ResolvedUnit | undefined {
   for (const work of pack.works) {
+    if (isVocabularyWork(work)) {
+      const kind = work.kind === "word-list" ? ("word" as const) : ("phrase" as const);
+      for (const entry of work.vocabulary ?? []) {
+        if (unitIdFor(work, entry.anchor) === unitId) {
+          return { kind, unitId, anchor: entry.anchor, work, entry };
+        }
+      }
+      continue;
+    }
     for (const sentence of work.sentences) {
       if (unitIdFor(work, sentence.anchor) === unitId) {
-        return { work, sentence };
+        return { kind: "sentence", unitId, anchor: sentence.anchor, work, sentence };
+      }
+      for (const annotation of sentence.annotations ?? []) {
+        if (unitIdFor(work, annotation.anchor) === unitId) {
+          return {
+            kind: "annotation",
+            unitId,
+            anchor: annotation.anchor,
+            work,
+            sentence,
+            annotation,
+          };
+        }
+      }
+      if (sentence.translation !== undefined) {
+        const anchor = `${sentence.anchor}.t`;
+        if (unitIdFor(work, anchor) === unitId) {
+          return { kind: "translation", unitId, anchor, work, sentence };
+        }
       }
     }
   }
   return undefined;
+}
+
+export function findUnit(
+  pack: ContentPack,
+  unitId: string,
+): { work: Work; sentence: Sentence } | undefined {
+  const unit = resolveUnit(pack, unitId);
+  if (unit && unit.kind === "sentence") {
+    return { work: unit.work, sentence: unit.sentence };
+  }
+  return undefined;
+}
+
+export function listUnits(pack: ContentPack): ResolvedUnit[] {
+  const units: ResolvedUnit[] = [];
+  for (const work of pack.works) {
+    if (isVocabularyWork(work)) {
+      const kind = work.kind === "word-list" ? ("word" as const) : ("phrase" as const);
+      for (const entry of work.vocabulary ?? []) {
+        units.push({
+          kind,
+          unitId: unitIdFor(work, entry.anchor),
+          anchor: entry.anchor,
+          work,
+          entry,
+        });
+      }
+      continue;
+    }
+    for (const sentence of work.sentences) {
+      units.push({
+        kind: "sentence",
+        unitId: unitIdFor(work, sentence.anchor),
+        anchor: sentence.anchor,
+        work,
+        sentence,
+      });
+      for (const annotation of sentence.annotations ?? []) {
+        units.push({
+          kind: "annotation",
+          unitId: unitIdFor(work, annotation.anchor),
+          anchor: annotation.anchor,
+          work,
+          sentence,
+          annotation,
+        });
+      }
+      if (sentence.translation !== undefined) {
+        const anchor = `${sentence.anchor}.t`;
+        units.push({
+          kind: "translation",
+          unitId: unitIdFor(work, anchor),
+          anchor,
+          work,
+          sentence,
+        });
+      }
+    }
+  }
+  return units;
 }
 
 export function summarizeWork(pack: ContentPack, work: Work): WorkSummary {
@@ -197,7 +493,9 @@ export function summarizeWork(pack: ContentPack, work: Work): WorkSummary {
     unit: work.unit,
     bookName: pack.books[work.book]?.name ?? work.book,
     unitName: pack.units[`${work.book}/${work.unit}`]?.name ?? work.unit,
+    kind: work.kind,
     sentences: work.sentences.map((sentence) => sentence.text),
+    ...(work.vocabulary !== undefined ? { vocabulary: work.vocabulary } : {}),
   };
 }
 
