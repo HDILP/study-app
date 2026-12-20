@@ -17,10 +17,12 @@ export { ReviewQueueError, buildReviewQueue } from "./reviewQueue.ts";
 export {
   LEARNING_STATE_FILE_SCHEMA,
   LearningStateFileError,
+  checkClockSkew,
+  mergeLearningStates,
   parseLearningState,
   serializeLearningState,
 } from "./stateFile.ts";
-export type { LearningStateFile } from "./stateFile.ts";
+export type { ClockSkewResult, LearningStateFile } from "./stateFile.ts";
 export {
   DEFAULT_DAILY_CAP,
   DEFAULT_DESIRED_RETENTION,

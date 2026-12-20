@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createEmptyState, importContentPack, recordReview } from "@study-app/core";
 import {
+  SETTINGS_KEY,
   loadContentPack,
   loadLearningState,
   saveContentPack,
+  saveImportedSettings,
   saveLearningState,
   type KeyValueStorage,
 } from "../src/storage.ts";
@@ -101,6 +103,26 @@ describe("Web 本地持久化", () => {
         }),
       ),
     ).toEqual(createEmptyState());
+  });
+
+  it("导入的设置只在本地尚未保存设置时写入，不覆盖本地设置", () => {
+    const localSettings = { examDate: "2026-06-07", dailyCap: 50, errorMarkingEnabled: true };
+    const existing = createFakeStorage({ [SETTINGS_KEY]: JSON.stringify(localSettings) });
+
+    saveImportedSettings({ examDate: null, dailyCap: 100, errorMarkingEnabled: false }, existing);
+    expect(JSON.parse(existing.data.get(SETTINGS_KEY)!)).toEqual(localSettings);
+
+    const empty = createFakeStorage();
+    saveImportedSettings({ examDate: null, dailyCap: 100, errorMarkingEnabled: false }, empty);
+    expect(JSON.parse(empty.data.get(SETTINGS_KEY)!)).toEqual({
+      examDate: null,
+      dailyCap: 100,
+      errorMarkingEnabled: false,
+    });
+
+    const noImport = createFakeStorage();
+    saveImportedSettings(undefined, noImport);
+    expect(noImport.data.has(SETTINGS_KEY)).toBe(false);
   });
 
   it("存储不可用或写入失败时不抛出错误", () => {

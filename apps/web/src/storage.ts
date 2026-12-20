@@ -5,10 +5,12 @@ import {
   type LearningState,
   type Rating,
   type ReviewRecord,
+  type StudySettings,
 } from "@study-app/core";
 
 export const CONTENT_PACK_KEY = "study-app.pack";
 export const LEARNING_STATE_KEY = "study-app.state";
+export const SETTINGS_KEY = "study-app.settings";
 
 /** 浏览器 localStorage 的最小接口，便于在 Node 测试里注入替身。 */
 export interface KeyValueStorage {
@@ -147,6 +149,23 @@ export function saveLearningState(state: LearningState, storage?: KeyValueStorag
   if (!target) return;
   try {
     target.setItem(LEARNING_STATE_KEY, JSON.stringify(state));
+  } catch {
+    // 存储不可用（隐私模式、配额已满等）时忽略，不影响当前会话继续使用。
+  }
+}
+
+/** 导入学习状态时采用文件里的设置，但仅在本地尚未保存设置时写入，本地设置优先。 */
+export function saveImportedSettings(
+  settings: StudySettings | undefined,
+  storage?: KeyValueStorage | null,
+): void {
+  if (settings === undefined) return;
+  const target = resolveStorage(storage);
+  if (!target) return;
+  try {
+    if (target.getItem(SETTINGS_KEY) === null) {
+      target.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    }
   } catch {
     // 存储不可用（隐私模式、配额已满等）时忽略，不影响当前会话继续使用。
   }

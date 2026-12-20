@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import {
+  checkClockSkew,
   importContentPack,
   listWorks,
+  mergeLearningStates,
   parseLearningState,
   reconcileLearningState,
   recordReview,
@@ -14,12 +16,13 @@ import { DueReview } from "./DueReview";
 import { ImportPanel, type ImportResult } from "./ImportPanel";
 import { ReviewLog } from "./ReviewLog";
 import { SequentialWalk } from "./SequentialWalk";
-import { StateTransfer } from "./StateTransfer";
+import { StateTransfer, type StateImportResult } from "./StateTransfer";
 import { WorksPage } from "./WorksPage";
 import {
   loadContentPack,
   loadLearningState,
   saveContentPack,
+  saveImportedSettings,
   saveLearningState,
 } from "./storage";
 
@@ -84,12 +87,29 @@ export default function App() {
     }
   }
 
-  function handleStateImport(jsonText: string): ImportResult {
+  function handleStateImport(
+    jsonText: string,
+    options: { confirmSkew?: boolean } = {},
+  ): StateImportResult {
     try {
       const parsed = parseLearningState(jsonText);
-      saveLearningState(parsed.state);
-      setState(parsed.state);
-      return { ok: true };
+      const skew = checkClockSkew(parsed.state.reviews, new Date());
+      if (skew.skewed && !options.confirmSkew) {
+        return {
+          ok: false,
+          needsConfirmation: true,
+          warning:
+            skew.message ??
+            "导入文件中的复习记录时间明显晚于本机时间，设备时钟可能不准确，请先校正时钟。",
+        };
+      }
+      const merged = mergeLearningStates(state, parsed.state);
+      saveLearningState(merged);
+      setState(merged);
+      saveImportedSettings(parsed.settings);
+      return skew.skewed
+        ? { ok: true, warning: "已按你的确认导入，请检查设备时钟是否准确。" }
+        : { ok: true };
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : "导入学习状态失败" };
     }

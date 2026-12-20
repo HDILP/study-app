@@ -201,6 +201,110 @@ function normalizeSettings(raw: unknown, where: string): StudySettings {
   return { examDate, dailyCap, errorMarkingEnabled };
 }
 
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function timeOfTimestamp(iso: string): number {
+  const time = Date.parse(iso);
+  return Number.isNaN(time) ? Number.NEGATIVE_INFINITY : time;
+}
+
+interface TaggedReview {
+  readonly record: ReviewRecord;
+  readonly time: number;
+  readonly source: number;
+  readonly index: number;
+}
+
+function compareTaggedReviews(a: TaggedReview, b: TaggedReview): number {
+  return (
+    compareText(a.record.unitId, b.record.unitId) ||
+    a.time - b.time ||
+    a.source - b.source ||
+    a.index - b.index
+  );
+}
+
+/** 合并两台设备的学习状态：复习记录按单元与时间排序，错字记录去重；不修改输入。 */
+export function mergeLearningStates(a: LearningState, b: LearningState): LearningState {
+  const tagged: TaggedReview[] = [
+    ...a.reviews.map((record, index) => ({ record, time: timeOfTimestamp(record.reviewedAt), source: 0, index })),
+    ...b.reviews.map((record, index) => ({ record, time: timeOfTimestamp(record.reviewedAt), source: 1, index })),
+  ];
+  tagged.sort(compareTaggedReviews);
+  const latestPerDay = new Map<string, TaggedReview>();
+  for (const item of tagged) {
+    const dayKey = `${item.record.unitId}\u0000${item.record.reviewedAt.slice(0, 10)}`;
+    latestPerDay.set(dayKey, item);
+  }
+  const kept = [...latestPerDay.values()].sort(compareTaggedReviews);
+
+  const errorsByUnit = new Map<string, { error: CharacterError; time: number }>();
+  for (const error of [...(a.characterErrors ?? []), ...(b.characterErrors ?? [])]) {
+    const unitId = `${error.sentenceUnitId}.e${error.charIndex}`;
+    const time = timeOfTimestamp(error.markedAt);
+    const existing = errorsByUnit.get(unitId);
+    if (existing === undefined || time < existing.time) {
+      errorsByUnit.set(unitId, { error, time });
+    }
+  }
+  const characterErrors = [...errorsByUnit.entries()]
+    .sort(([left], [right]) => compareText(left, right))
+    .map(([, value]) => value.error);
+  const hasCharacterErrors = a.characterErrors !== undefined || b.characterErrors !== undefined;
+
+  return {
+    schema: "study-app/state@1",
+    reviews: kept.map((item) => item.record),
+    ...(hasCharacterErrors ? { characterErrors } : {}),
+  };
+}
+
+export interface ClockSkewResult {
+  readonly skewed: boolean;
+  readonly maxFutureSkewMs: number;
+  readonly futureRecordCount: number;
+  readonly message: string | null;
+}
+
+const DEFAULT_CLOCK_SKEW_TOLERANCE_MS = 5 * 60 * 1000;
+
+/** 以 now（默认当前时间）为基准，任一 reviewedAt 比 now 超前超过 toleranceMs（默认 5 分钟）即 skewed=true。 */
+export function checkClockSkew(
+  reviews: readonly ReviewRecord[],
+  now: string | Date = new Date(),
+  options: { toleranceMs?: number } = {},
+): ClockSkewResult {
+  const nowDate = now instanceof Date ? now : new Date(now);
+  if (Number.isNaN(nowDate.getTime())) {
+    throw new LearningStateFileError(`无效的当前时间：${String(now)}`);
+  }
+  const toleranceMs = options.toleranceMs ?? DEFAULT_CLOCK_SKEW_TOLERANCE_MS;
+  const nowTime = nowDate.getTime();
+  let maxFutureSkewMs = 0;
+  let futureRecordCount = 0;
+  for (const record of reviews) {
+    const time = Date.parse(record.reviewedAt);
+    if (Number.isNaN(time)) continue;
+    const skew = time - nowTime;
+    if (skew > toleranceMs) {
+      futureRecordCount += 1;
+      if (skew > maxFutureSkewMs) maxFutureSkewMs = skew;
+    }
+  }
+  if (futureRecordCount === 0) {
+    return { skewed: false, maxFutureSkewMs: 0, futureRecordCount: 0, message: null };
+  }
+  const minutes = Math.ceil(maxFutureSkewMs / 60_000);
+  return {
+    skewed: true,
+    maxFutureSkewMs,
+    futureRecordCount,
+    message: `检测到 ${futureRecordCount} 条复习记录的时间晚于本机时间（最多约 ${minutes} 分钟），设备时钟可能不准确，请先校正设备时钟。`,
+  };
+}
+
 function normalizePack(raw: unknown): { id: string; version: string } {
   if (!isDict(raw)) {
     throw new LearningStateFileError("学习状态文件缺少 pack 信息");

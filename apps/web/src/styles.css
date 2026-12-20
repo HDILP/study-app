@@ -124,6 +124,31 @@ p {
   font-size: 0.82rem;
 }
 
+.state-transfer .warning-banner {
+  margin-top: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  border: 1px solid rgba(154, 91, 31, 0.25);
+  font-size: 0.82rem;
+  max-width: 440px;
+  text-align: right;
+}
+
+.warning-banner p {
+  margin: 0;
+}
+
+.warning-banner .warning-hint {
+  margin-top: 4px;
+}
+
+.warning-banner .state-transfer-actions {
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
 .status-banner {
   margin-top: 12px;
   padding: 10px 14px;
