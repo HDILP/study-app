@@ -1,4 +1,4 @@
-export type Rating = "remember" | "forgot";
+export type Rating = "remember" | "forgot" | "wrong";
 
 export interface ReviewRecord {
   /** 复习单元 id，形如 chinese/bx1/u1/jing-ye-si/s1 */
@@ -8,9 +8,30 @@ export interface ReviewRecord {
   readonly rating: Rating;
 }
 
+export interface CharacterError {
+  /** 所属句子的复习单元 id */
+  readonly sentenceUnitId: string;
+  /** 句子 text 按 Array.from 切分后的 0 基下标 */
+  readonly charIndex: number;
+  readonly char: string;
+  /** ISO 8601 时间戳 */
+  readonly markedAt: string;
+}
+
 export interface LearningState {
   readonly schema: "study-app/state@1";
   readonly reviews: readonly ReviewRecord[];
+  readonly characterErrors?: readonly CharacterError[];
+}
+
+/** 学习者设置。不是复习记录，但随学习状态文件一起导出。 */
+export interface StudySettings {
+  /** "YYYY-MM-DD"，null/undefined 表示未设置 */
+  readonly examDate?: string | null;
+  /** 默认 100 */
+  readonly dailyCap?: number;
+  /** 默认 true */
+  readonly errorMarkingEnabled?: boolean;
 }
 
 export interface BookInfo {
