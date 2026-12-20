@@ -6,14 +6,18 @@ import {
   type Rating,
   type ReviewItem,
 } from "@study-app/core";
+import { MarkableAnswer } from "./MarkableAnswer";
 import { maskEnglishAnswer, maskSentence } from "./cloze";
+import { sentenceUnitIdForItem } from "./characterErrors";
 import { CueBody, cueLabel } from "./CueView";
 import { RATING_LABEL } from "./labels";
 
 interface DueReviewProps {
   pack: ContentPack;
   state: LearningState;
+  errorMarkingEnabled: boolean;
   onRate: (unitId: string, rating: Rating) => void;
+  onToggleCharacterError: (sentenceUnitId: string, charIndex: number) => void;
   onOpenWorks: () => void;
 }
 
@@ -21,13 +25,23 @@ function maskAnswer(item: ReviewItem): string {
   return item.cue.kind === "meaning" ? maskEnglishAnswer(item.answer) : maskSentence(item.answer);
 }
 
-export function DueReview({ pack, state, onRate, onOpenWorks }: DueReviewProps) {
+export function DueReview({
+    pack,
+    state,
+    errorMarkingEnabled,
+    onRate,
+    onToggleCharacterError,
+    onOpenWorks,
+  }: DueReviewProps) {
   const queue = useMemo(() => buildReviewQueue(pack, state, {}), [pack, state]);
   const [answered, setAnswered] = useState<{ item: ReviewItem; rating: Rating } | null>(null);
   const item = queue.items[0];
   const revealed = answered !== null;
   const shown = answered?.item ?? item;
   const shownRating = answered === null ? null : RATING_LABEL[answered.rating];
+  const sentenceUnitId = shown ? sentenceUnitIdForItem(pack, shown.unitId) : null;
+  const canMarkErrors =
+    revealed && answered?.rating === "wrong" && errorMarkingEnabled && sentenceUnitId !== null;
 
   if (!shown) {
     return (
@@ -85,7 +99,16 @@ export function DueReview({ pack, state, onRate, onOpenWorks }: DueReviewProps) 
       <section className={`cloze-card${revealed ? " revealed" : ""}`} aria-label="答案">
         <p className="label">{revealed ? "答案" : "回忆后自评"}</p>
         {revealed ? (
-          <p className="answer-text">{shown.answer}</p>
+          canMarkErrors && sentenceUnitId ? (
+            <MarkableAnswer
+              text={shown.answer}
+              sentenceUnitId={sentenceUnitId}
+              state={state}
+              onToggleCharacterError={onToggleCharacterError}
+            />
+          ) : (
+            <p className="answer-text">{shown.answer}</p>
+          )
         ) : (
           <p className="cloze-text" aria-label="答案挖空">
             {maskAnswer(shown)}

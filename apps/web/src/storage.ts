@@ -1,14 +1,29 @@
 import {
+  DEFAULT_DAILY_CAP,
   createEmptyState,
   importContentPack,
   type ContentPack,
   type LearningState,
   type Rating,
   type ReviewRecord,
+  type StudySettings,
 } from "@study-app/core";
 
 export const CONTENT_PACK_KEY = "study-app.pack";
 export const LEARNING_STATE_KEY = "study-app.state";
+export const SETTINGS_KEY = "study-app.settings";
+
+export interface AppSettings {
+  readonly examDate: string | null;
+  readonly dailyCap: number;
+  readonly errorMarkingEnabled: boolean;
+}
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  examDate: null,
+  dailyCap: DEFAULT_DAILY_CAP,
+  errorMarkingEnabled: true,
+};
 
 /** 浏览器 localStorage 的最小接口，便于在 Node 测试里注入替身。 */
 export interface KeyValueStorage {
@@ -84,6 +99,23 @@ function parseCharacterError(value: unknown): StoredCharacterError | null {
   };
 }
 
+function normalizeSettings(value: unknown): AppSettings {
+  if (!isRecord(value)) return DEFAULT_SETTINGS;
+  const examDate =
+    typeof value.examDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.examDate) && !Number.isNaN(Date.parse(value.examDate))
+      ? value.examDate
+      : null;
+  const dailyCap =
+    typeof value.dailyCap === "number" && Number.isInteger(value.dailyCap) && value.dailyCap >= 1
+      ? value.dailyCap
+      : DEFAULT_SETTINGS.dailyCap;
+  const errorMarkingEnabled =
+    typeof value.errorMarkingEnabled === "boolean"
+      ? value.errorMarkingEnabled
+      : DEFAULT_SETTINGS.errorMarkingEnabled;
+  return { examDate, dailyCap, errorMarkingEnabled };
+}
+
 function parseLearningState(value: unknown): StoredLearningState | null {
   if (!isRecord(value) || value.schema !== "study-app/state@1") return null;
   if (!Array.isArray(value.reviews)) return null;
@@ -147,6 +179,28 @@ export function saveLearningState(state: LearningState, storage?: KeyValueStorag
   if (!target) return;
   try {
     target.setItem(LEARNING_STATE_KEY, JSON.stringify(state));
+  } catch {
+    // 存储不可用（隐私模式、配额已满等）时忽略，不影响当前会话继续使用。
+  }
+}
+
+export function loadSettings(storage?: KeyValueStorage | null): AppSettings {
+  const target = resolveStorage(storage);
+  if (!target) return DEFAULT_SETTINGS;
+  try {
+    const raw = target.getItem(SETTINGS_KEY);
+    if (raw === null) return DEFAULT_SETTINGS;
+    return normalizeSettings(JSON.parse(raw));
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+export function saveSettings(settings: StudySettings, storage?: KeyValueStorage | null): void {
+  const target = resolveStorage(storage);
+  if (!target) return;
+  try {
+    target.setItem(SETTINGS_KEY, JSON.stringify(normalizeSettings(settings)));
   } catch {
     // 存储不可用（隐私模式、配额已满等）时忽略，不影响当前会话继续使用。
   }
