@@ -3,6 +3,7 @@ import {
   buildReviewQueue,
   checkClockSkew,
   daysUntilExam,
+  enumerateErrorUnits,
   importContentPack,
   listWorks,
   mergeLearningStates,
@@ -14,6 +15,8 @@ import {
   type LearningState,
   type Rating,
 } from "@study-app/core";
+import { CharacterErrorsPage } from "./CharacterErrorsPage";
+import { toggleCharacterError } from "./characterErrors";
 import { DueReview } from "./DueReview";
 import { ImportPanel, type ImportResult } from "./ImportPanel";
 import { ReviewLog } from "./ReviewLog";
@@ -36,7 +39,11 @@ import {
   saveSettings,
 } from "./storage";
 
-type View = { kind: "due" } | { kind: "works" } | { kind: "walk"; workId: string };
+type View =
+  | { kind: "due" }
+  | { kind: "works" }
+  | { kind: "walk"; workId: string }
+  | { kind: "errors" };
 
 function downloadJson(fileName: string, content: string) {
   const blob = new Blob([content], { type: "application/json" });
@@ -67,6 +74,10 @@ export default function App() {
     });
     return { backlog: queue.backlog ?? 0 };
   }, [pack, state, settings.examDate, settings.dailyCap]);
+  const errorCount = useMemo(
+    () => (pack ? enumerateErrorUnits(pack, state).length : 0),
+    [pack, state],
+  );
 
   function handleImport(text: string): ImportResult {
     try {
@@ -90,6 +101,13 @@ export default function App() {
     if (!pack) return;
     const reviewedAt = new Date();
     const nextState = recordReview(pack, state, unitId, rating, reviewedAt);
+    saveLearningState(nextState);
+    setState(nextState);
+  }
+
+  function handleToggleCharacterError(sentenceUnitId: string, charIndex: number) {
+    if (!pack) return;
+    const nextState = toggleCharacterError(pack, state, sentenceUnitId, charIndex, new Date());
     saveLearningState(nextState);
     setState(nextState);
   }
@@ -184,6 +202,13 @@ export default function App() {
           >
             作品列表
           </button>
+          <button
+            type="button"
+            className={`view-tab${view.kind === "errors" ? " active" : ""}`}
+            onClick={() => setView({ kind: "errors" })}
+          >
+            错字{errorCount > 0 ? ` ${errorCount}` : ""}
+          </button>
         </nav>
       )}
 
@@ -199,6 +224,7 @@ export default function App() {
               selectedUnits={dueScopeUnits}
               onSelectedUnitsChange={setDueScopeUnits}
               onRate={handleRate}
+              onToggleCharacterError={handleToggleCharacterError}
               onOpenWorks={() => setView({ kind: "works" })}
             />
             {state.reviews.length > 0 && <ReviewLog reviews={state.reviews} />}
@@ -212,15 +238,19 @@ export default function App() {
             />
             {state.reviews.length > 0 && <ReviewLog reviews={state.reviews} />}
           </>
-        ) : (
+        ) : view.kind === "walk" ? (
           <SequentialWalk
             key={view.workId}
             pack={pack}
             state={state}
             workId={view.workId}
+            errorMarkingEnabled={settings.errorMarkingEnabled}
             onRate={handleRate}
+            onToggleCharacterError={handleToggleCharacterError}
             onExit={() => setView({ kind: "works" })}
           />
+        ) : (
+          <CharacterErrorsPage pack={pack} state={state} />
         )}
       </main>
     </div>

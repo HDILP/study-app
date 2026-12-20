@@ -11,7 +11,13 @@ export {
   summarizeWork,
   unitIdFor,
 } from "./contentPack.ts";
-export { ReviewError, createEmptyState, recordReview } from "./learningState.ts";
+export {
+  ReviewError,
+  createEmptyState,
+  recordCharacterErrors,
+  recordReview,
+  removeCharacterErrors,
+} from "./learningState.ts";
 export { PackMigrationError, reconcileLearningState } from "./migration.ts";
 export { ReviewQueueError, buildReviewQueue } from "./reviewQueue.ts";
 export {
@@ -23,6 +29,8 @@ export {
   serializeLearningState,
 } from "./stateFile.ts";
 export type { ClockSkewResult, LearningStateFile } from "./stateFile.ts";
+export { characterErrorUnitId, enumerateErrorUnits } from "./units.ts";
+export type { ErrorUnit } from "./units.ts";
 export {
   DEFAULT_DAILY_CAP,
   DEFAULT_DESIRED_RETENTION,

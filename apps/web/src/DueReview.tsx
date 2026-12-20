@@ -6,7 +6,9 @@ import {
   type Rating,
   type ReviewItem,
 } from "@study-app/core";
+import { MarkableAnswer } from "./MarkableAnswer";
 import { maskEnglishAnswer, maskSentence } from "./cloze";
+import { sentenceUnitIdForItem } from "./characterErrors";
 import { CueBody, cueLabel } from "./CueView";
 import { RATING_LABEL } from "./labels";
 import { ScopeFilter } from "./ScopeFilter";
@@ -19,6 +21,7 @@ interface DueReviewProps {
   selectedUnits: readonly string[];
   onSelectedUnitsChange: (units: string[]) => void;
   onRate: (unitId: string, rating: Rating) => void;
+  onToggleCharacterError: (sentenceUnitId: string, charIndex: number) => void;
   onOpenWorks: () => void;
 }
 
@@ -33,6 +36,7 @@ export function DueReview({
   selectedUnits,
   onSelectedUnitsChange,
   onRate,
+  onToggleCharacterError,
   onOpenWorks,
 }: DueReviewProps) {
   const activeSelectedUnits = useMemo(
@@ -55,6 +59,12 @@ export function DueReview({
   const revealed = answered !== null;
   const shown = answered?.item ?? item;
   const shownRating = answered === null ? null : RATING_LABEL[answered.rating];
+  const sentenceUnitId = shown ? sentenceUnitIdForItem(pack, shown.unitId) : null;
+  const canMarkErrors =
+    revealed &&
+    answered?.rating === "wrong" &&
+    settings.errorMarkingEnabled &&
+    sentenceUnitId !== null;
 
   function handleScopeChange(units: string[]) {
     setAnswered(null);
@@ -137,7 +147,16 @@ export function DueReview({
       <section className={`cloze-card${revealed ? " revealed" : ""}`} aria-label="答案">
         <p className="label">{revealed ? "答案" : "回忆后自评"}</p>
         {revealed ? (
-          <p className="answer-text">{shown.answer}</p>
+          canMarkErrors && sentenceUnitId ? (
+            <MarkableAnswer
+              text={shown.answer}
+              sentenceUnitId={sentenceUnitId}
+              state={state}
+              onToggleCharacterError={onToggleCharacterError}
+            />
+          ) : (
+            <p className="answer-text">{shown.answer}</p>
+          )
         ) : (
           <p className="cloze-text" aria-label="答案挖空">
             {maskAnswer(shown)}
