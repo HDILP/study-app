@@ -20,6 +20,19 @@ export function cueLabel(cue: Cue): string {
   }
 }
 
+export function answerLabel(cue: Cue): string {
+  switch (cue.kind) {
+    case "meaning":
+      return "当前单词 · 挖空";
+    case "annotation-term":
+      return "注释释义 · 挖空";
+    case "sentence-text":
+      return "白话译文 · 挖空";
+    default:
+      return "当前句 · 整句挖空";
+  }
+}
+
 export function CueBody({ cue }: { cue: Cue }) {
   switch (cue.kind) {
     case "title-author":
