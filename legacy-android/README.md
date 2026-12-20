@@ -1,0 +1,53 @@
+# legacy 端（Android 4.4 / API 19）
+
+手写的原生 Android 应用，目标 Android 4.4，只使用系统自带界面与存储组件（见 ADR-0007）。它不实现 FSRS 调度器，只用固定规则推进到期日；复习记录带真实时间戳和评分导出，由现代端导入后从复习记录重放调度器（见 ADR-0005）。
+
+## 固定推进规则（LegacySchedule）
+
+| 情况 | 下次到期日 |
+| --- | --- |
+| 新单元（没有任何复习记录） | 现在（立即可复习） |
+| 最后一次评分 `remember`（记得） | 该次复习时间 + 4 天 |
+| 最后一次评分 `forgot`（不记得）或 `wrong`（答错） | 该次复习时间 + 1 天 |
+
+- 每个单元只取最后一次复习记录（按 `reviewedAt` 最大；时间相同取记录列表中靠后的一条），不实现 FSRS 或任何间隔算法。
+- 今日队列：选出 `dueAt <= now` 的单元，按到期时间升序；并列先按 `units.sort_order`，再按 `unit_id` 稳定排序。已到期的旧单元排在新单元之前。
+- 时间全部按毫秒计算，`LegacySchedule.selectDue(units, reviews, nowMillis)` 支持注入 `now` 便于测试；该函数只读，不修改复习记录。
+- 每次评分写入一条真实复习记录（`reviews.unit_id, reviewed_at, rating`），`reviewed_at` 是点击评分时的 `System.currentTimeMillis()` 转 UTC ISO 8601（`ISO8601.toIso`），`rating` 只写 `remember` 或 `forgot`。
+
+## 操作流程
+
+1. 主界面「导入内容包」：选择 `study-app/pack@1` JSON 文件，写入 `works`/`units` 等表。
+2. 主界面「导入学习状态」：选择 `study-app/learning-state@1` 文件，合并导入复习记录、错字与学习者设置（已有的复习记录、错字、设置都会保留）。
+3. 「开始复习」：
+   - 读 SQLite 的 `units` 与 `reviews`，用固定规则选出今日队列。
+   - 逐条展示提示（句子用上一句或标题作者；注释用词与原句；翻译用原句；单词/短语用英文词与音标词性）和挖空答案（非标点、非空白字符等长遮罩为 `＿`，保留标点与空格）。
+   - 学习者在脑中回忆后点击「记得」或「不记得」：立刻显示答案并写入一条带真实时间戳的复习记录，然后点「下一题」。
+   - 队列完成显示「今日复习完成！」及本次复习数量；可返回主界面。
+   - 无内容包、内容包无单元或今日无到期时给出中文空态提示，不会写入任何记录。
+4. 主界面「导出学习状态」：导出文件（`study-app/learning-state@1`）包含 SQLite 中全部真实复习记录、`pack.id`/`pack.version`、`exportedAt`、导入并保留的 `characterErrors` 与 `settings`。把文件交给现代端导入，现代端会从复习记录重放 FSRS；旧手机的 +4/+1 到期日不会进入现代端调度结果。
+
+## 构建与测试
+
+工具链路径见 `/workspace/study-app-notes/android-toolchain.md`（沙箱内 JDK 17 + Android SDK API 19 + build-tools 34.0.0，没有 Gradle/模拟器/adb）。
+
+```bash
+bash legacy-android/test.sh    # 纯 Java JVM 测试 + SQLite 3.7.11 子集/CRUD 冒烟 + 现代端解析导出验证
+bash legacy-android/build.sh   # aapt2 -> javac -> d8 -> zipalign -> apksigner（v1+v2），输出 build/legacy-app.apk
+```
+
+构建产物（`build/`、`*.apk`、keystore）不入库。签名后的 APK 由构建脚本输出到 `legacy-android/build/legacy-app.apk`，最终副本放在仓库外的 `/workspace/artifacts/legacy-app.apk`。
+
+## 已验证与未验证
+
+已验证（沙箱内可自动复现）：
+
+- 纯 Java JVM 测试：固定规则（新单元到期、记得 +4 天、不记得/答错 +1 天、到期边界毫秒、多次复习取最后一次、排序与稳定并列、只读）、挖空与提示展示、真实时间戳 round-trip、复习闭环导出 round-trip。
+- SQLite schema 与复习查询/写入语句仅用 SQLite 3.7.11 支持的语法子集（`legacy-android/tests/check_schema.py` 扫描禁止特性并在 Python sqlite3 中执行冒烟）。
+- 现代端解析旧手机导出的复习记录、与主设备状态合并、重放 FSRS 调度：`packages/core/test/legacy-handoff.test.ts` 与 `legacy-android/tests/verify-export.mjs`。
+- APK 构建成功；`apksigner verify --verbose` 显示 v1 与 v2 签名均为 true；`aapt d badging` 显示 `minSdkVersion=19`。
+
+未验证（沙箱缺少 Android 4.4 真机/模拟器与 adb）：
+
+- 在真实 Android 4.4 设备上安装、启动与触摸交互（导入文件选择器、ReviewActivity 的点击与列表滚动、导出文件分享面板）。
+- 真实设备的本地时区/时钟漂移表现（仅验证 UTC ISO 8601 生成与读取；设备时钟校正由现代端导入时提示）。

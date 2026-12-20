@@ -14,6 +14,11 @@ public final class ISO8601 {
     private static final long MILLIS_PER_DAY = 86400000L;
 
     public static String normalizeTimestamp(String value, String where) {
+        return toIso(parseTimestamp(value, where));
+    }
+
+    /** 解析带时区的 ISO 8601 时间为 UTC 毫秒时间戳，并校验日期与时区是否有效。 */
+    public static long parseTimestamp(String value, String where) {
         if (value == null) {
             throw new LegacyFormatException(where + " 必须是 ISO 8601 时间字符串");
         }
@@ -51,13 +56,12 @@ public final class ISO8601 {
             millis = Integer.parseInt(padded);
         }
         long days = daysFromCivil(year, month, day);
-        long epochMillis = days * MILLIS_PER_DAY
+        return days * MILLIS_PER_DAY
             + hour * 3600000L
             + minute * 60000L
             + second * 1000L
             + millis
             - offsetMinutes * 60000L;
-        return toIso(epochMillis);
     }
 
     public static String formatNow() {

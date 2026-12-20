@@ -9,6 +9,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 import com.studyapp.legacy.core.ContentPack;
 import com.studyapp.legacy.core.LearningStateFile;
 import com.studyapp.legacy.core.LearningStateFile.CharacterError;
+import com.studyapp.legacy.core.LegacySchedule;
 import com.studyapp.legacy.core.ResolvedUnit;
 import com.studyapp.legacy.core.Schema;
 
@@ -291,6 +292,43 @@ public class LegacyDatabase extends SQLiteOpenHelper {
 
     public String getPackJson() {
         return getMetaValue(KEY_PACK_JSON);
+    }
+
+    /** 按 sort_order、unit_id 读出全部复习单元供复习队列使用。 */
+    public List<LegacySchedule.Unit> listReviewUnits() {
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor cursor = db.rawQuery(
+            "SELECT unit_id, work_id, kind, anchor, sort_order, prompt, answer, hint, sentence_unit_id "
+                + "FROM units ORDER BY sort_order, unit_id",
+            null);
+        List<LegacySchedule.Unit> units = new ArrayList<LegacySchedule.Unit>();
+        try {
+            while (cursor.moveToNext()) {
+                units.add(new LegacySchedule.Unit(
+                    cursor.getString(0),
+                    cursor.getString(1),
+                    cursor.getString(2),
+                    cursor.getString(3),
+                    cursor.getInt(4),
+                    cursor.getString(5),
+                    cursor.getString(6),
+                    cursor.getString(7),
+                    cursor.getString(8)));
+            }
+        } finally {
+            cursor.close();
+        }
+        return units;
+    }
+
+    /** 写入一条真实复习记录（rating 为 remember 或 forgot）。 */
+    public void recordReview(String unitId, String reviewedAt, String rating) {
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues values = new ContentValues();
+        values.put("unit_id", unitId);
+        values.put("reviewed_at", reviewedAt);
+        values.put("rating", rating);
+        db.insertOrThrow("reviews", null, values);
     }
 
     public String getFirstUnitPreview() {

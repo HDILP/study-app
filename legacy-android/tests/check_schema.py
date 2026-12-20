@@ -96,12 +96,46 @@ def main():
     assert row[0] == 1, row
     rows = cur.execute("SELECT unit_id FROM units ORDER BY sort_order LIMIT 1").fetchall()
     assert rows[0][0] == "chinese/bx1/u1/shu-dao-nan/s1", rows
+    # 复习闭环：LegacyDatabase.listReviewUnits 的查询与顺序
+    cur.execute(
+        "INSERT INTO units(unit_id, work_id, kind, anchor, sort_order, prompt, answer, hint, sentence_unit_id) "
+        "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ("chinese/bx1/u1/shu-dao-nan/s1.a1", "chinese/bx1/u1/shu-dao-nan", "annotation", "s1.a1", 1, "噫吁嚱", "惊叹声。", "噫吁嚱，危乎高哉！", "chinese/bx1/u1/shu-dao-nan/s1"),
+    )
+    unit_rows = cur.execute(
+        "SELECT unit_id, work_id, kind, anchor, sort_order, prompt, answer, hint, sentence_unit_id "
+        "FROM units ORDER BY sort_order, unit_id"
+    ).fetchall()
+    assert [row[0] for row in unit_rows] == [
+        "chinese/bx1/u1/shu-dao-nan/s1",
+        "chinese/bx1/u1/shu-dao-nan/s1.a1",
+    ], unit_rows
+    # 复习闭环：LegacyDatabase.recordReview 写入与 listReviews（ORDER BY id）读出顺序
+    cur.execute(
+        "INSERT INTO reviews(unit_id, reviewed_at, rating) VALUES(?, ?, ?)",
+        ("chinese/bx1/u1/shu-dao-nan/s1", "2026-12-20T04:00:05.000Z", "forgot"),
+    )
+    cur.execute(
+        "INSERT INTO reviews(unit_id, reviewed_at, rating) VALUES(?, ?, ?)",
+        ("chinese/bx1/u1/shu-dao-nan/s1.a1", "2026-12-20T04:01:00.000Z", "remember"),
+    )
+    review_rows = cur.execute("SELECT unit_id, reviewed_at, rating FROM reviews ORDER BY id").fetchall()
+    assert review_rows == [
+        ("chinese/bx1/u1/shu-dao-nan/s1", "2026-12-20T03:00:00.000Z", "remember"),
+        ("chinese/bx1/u1/shu-dao-nan/s1", "2026-12-20T04:00:05.000Z", "forgot"),
+        ("chinese/bx1/u1/shu-dao-nan/s1.a1", "2026-12-20T04:01:00.000Z", "remember"),
+    ], review_rows
     conn.commit()
     cur.execute("DELETE FROM reviews WHERE unit_id = ?", ("chinese/bx1/u1/shu-dao-nan/s1",))
     conn.commit()
     row = cur.execute("SELECT COUNT(*) FROM reviews").fetchone()
+    assert row[0] == 1, row
+    cur.execute("DELETE FROM reviews WHERE unit_id = ?", ("chinese/bx1/u1/shu-dao-nan/s1.a1",))
+    conn.commit()
+    row = cur.execute("SELECT COUNT(*) FROM reviews").fetchone()
     assert row[0] == 0, row
     print("PASS schema.sql 基本 CRUD、INSERT OR REPLACE、ORDER BY/LIMIT 与事务冒烟通过")
+    print("PASS 复习单元查询与复习记录写入/读出（listReviewUnits/recordReview/listReviews）冒烟通过")
     return 0
 
 

@@ -16,6 +16,9 @@ public final class TestMain {
         failures += ConformancePackTest.run(vectorsDir);
         failures += ConformanceStateTest.run(vectorsDir);
         failures += ExportRoundTripTest.run(vectorsDir, outDir);
+        failures += LegacyScheduleTest.run();
+        failures += ReviewCardTest.run();
+        failures += LegacyReviewExportTest.run(vectorsDir, outDir);
         if (failures > 0) {
             System.out.println("FAILURES: " + failures);
             System.exit(1);
