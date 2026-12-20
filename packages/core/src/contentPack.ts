@@ -166,6 +166,10 @@ export function importContentPack(jsonText: string): ContentPack {
 }
 
 export function unitIdFor(work: Work, anchor: string): string {
+  // 英语词表作品没有作品层：english/<book>/<unit>/<anchor>
+  if (work.kind === "word-list" || work.kind === "phrase-list") {
+    return `${work.subject}/${work.book}/${work.unit}/${anchor}`;
+  }
   return `${work.id}/${anchor}`;
 }
 
@@ -197,7 +201,9 @@ export function summarizeWork(pack: ContentPack, work: Work): WorkSummary {
     unit: work.unit,
     bookName: pack.books[work.book]?.name ?? work.book,
     unitName: pack.units[`${work.book}/${work.unit}`]?.name ?? work.unit,
+    kind: work.kind,
     sentences: work.sentences.map((sentence) => sentence.text),
+    ...(work.vocabulary ? { vocabulary: work.vocabulary } : {}),
   };
 }
 

@@ -1,4 +1,4 @@
-import { findUnit } from "./contentPack.ts";
+import { findCatalogUnit } from "./units.ts";
 import type { ContentPack, LearningState, Rating, ReviewRecord } from "./types.ts";
 
 export class ReviewError extends Error {
@@ -22,7 +22,7 @@ export function recordReview(
   if (rating !== "remember" && rating !== "forgot" && rating !== "wrong") {
     throw new ReviewError(`未知的评分：${String(rating)}`);
   }
-  if (!findUnit(pack, unitId)) {
+  if (!findCatalogUnit(pack, state, unitId)) {
     throw new ReviewError(`找不到复习单元：${unitId}`);
   }
   const date = reviewedAt instanceof Date ? reviewedAt : new Date(reviewedAt);
@@ -35,6 +35,7 @@ export function recordReview(
     rating,
   };
   return {
+    ...state,
     schema: state.schema,
     reviews: [...state.reviews, record],
     ...(state.characterErrors !== undefined ? { characterErrors: state.characterErrors } : {}),

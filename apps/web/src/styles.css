@@ -134,6 +134,41 @@ p {
   font-size: 0.9rem;
 }
 
+.view-nav {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 22px;
+  padding: 5px;
+  background: rgba(255, 253, 248, 0.6);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  width: fit-content;
+}
+
+.view-tab {
+  border: none;
+  background: transparent;
+  border-radius: 10px;
+  padding: 8px 18px;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.view-tab:hover {
+  color: var(--ink);
+}
+
+.view-tab.active {
+  background: var(--accent);
+  color: #fffaf4;
+  box-shadow: 0 4px 12px rgba(168, 63, 47, 0.22);
+}
+
+.view-tab:focus-visible {
+  outline: 3px solid rgba(168, 63, 47, 0.35);
+  outline-offset: 2px;
+}
+
 .eyebrow {
   color: var(--accent);
   font-size: 0.78rem;
@@ -460,6 +495,27 @@ summary:focus-visible {
   color: var(--accent-strong);
 }
 
+.due-page {
+  animation: rise 220ms ease-out;
+}
+
+.due-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.due-notice {
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--amber-soft);
+  border: 1px solid rgba(154, 91, 31, 0.24);
+  color: var(--amber);
+  font-size: 0.9rem;
+}
+
 .walk-page {
   animation: rise 220ms ease-out;
 }
@@ -571,7 +627,7 @@ summary:focus-visible {
 
 .rating-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 14px;
   margin-top: 4px;
 }
@@ -601,6 +657,21 @@ summary:focus-visible {
 
 .button.forgot:hover {
   background: #f2dfc8;
+}
+
+.button.wrong {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border-color: rgba(168, 63, 47, 0.24);
+}
+
+.button.wrong:hover {
+  background: #f0d4cd;
+}
+
+.cue-text.small {
+  font-size: 0.95rem;
+  margin-top: 6px;
 }
 
 .after-rating {

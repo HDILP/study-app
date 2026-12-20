@@ -9,6 +9,7 @@ import {
   type LearningState,
   type Rating,
 } from "@study-app/core";
+import { DueReview } from "./DueReview";
 import { ImportPanel, type ImportResult } from "./ImportPanel";
 import { ReviewLog } from "./ReviewLog";
 import { SequentialWalk } from "./SequentialWalk";
@@ -21,7 +22,7 @@ import {
   saveLearningState,
 } from "./storage";
 
-type View = { kind: "works" } | { kind: "walk"; workId: string };
+type View = { kind: "due" } | { kind: "works" } | { kind: "walk"; workId: string };
 
 function downloadJson(fileName: string, content: string) {
   const blob = new Blob([content], { type: "application/json" });
@@ -38,7 +39,7 @@ function downloadJson(fileName: string, content: string) {
 export default function App() {
   const [pack, setPack] = useState<ContentPack | null>(() => loadContentPack());
   const [state, setState] = useState<LearningState>(() => loadLearningState());
-  const [view, setView] = useState<View>({ kind: "works" });
+  const [view, setView] = useState<View>({ kind: "due" });
 
   const works = useMemo(() => (pack ? listWorks(pack) : []), [pack]);
 
@@ -47,7 +48,7 @@ export default function App() {
       const nextPack = importContentPack(text);
       saveContentPack(text);
       setPack(nextPack);
-      setView({ kind: "works" });
+      setView({ kind: "due" });
       return { ok: true };
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : "导入失败" };
@@ -107,9 +108,38 @@ export default function App() {
         </div>
       </header>
 
+      {pack && (
+        <nav className="view-nav" aria-label="视图">
+          <button
+            type="button"
+            className={`view-tab${view.kind === "due" ? " active" : ""}`}
+            onClick={() => setView({ kind: "due" })}
+          >
+            到期复习
+          </button>
+          <button
+            type="button"
+            className={`view-tab${view.kind === "works" || view.kind === "walk" ? " active" : ""}`}
+            onClick={() => setView({ kind: "works" })}
+          >
+            作品列表
+          </button>
+        </nav>
+      )}
+
       <main className="app-main">
         {!pack ? (
           <ImportPanel onImport={handleImport} />
+        ) : view.kind === "due" ? (
+          <>
+            <DueReview
+              pack={pack}
+              state={state}
+              onRate={handleRate}
+              onOpenWorks={() => setView({ kind: "works" })}
+            />
+            {state.reviews.length > 0 && <ReviewLog reviews={state.reviews} />}
+          </>
         ) : view.kind === "works" ? (
           <>
             <WorksPage
