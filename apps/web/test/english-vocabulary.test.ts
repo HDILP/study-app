@@ -1,0 +1,139 @@
+import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createEmptyState, importContentPack, listWorks, type ContentPack } from "@study-app/core";
+import { DueReview } from "../src/DueReview";
+import { SequentialWalk } from "../src/SequentialWalk";
+import { WorksPage } from "../src/WorksPage";
+
+function createPack(): ContentPack {
+  return importContentPack(
+    JSON.stringify({
+      schema: "study-app/pack@1",
+      id: "english-vocab",
+      name: "英语词表包",
+      version: "1.0.0",
+      license: "CC0-1.0",
+      books: {
+        bx1: { subject: "chinese", name: "统编版必修上册" },
+        yybx1: { subject: "english", name: "人教版必修一" },
+      },
+      units: { "bx1/u1": { name: "第一单元" }, "yybx1/u1": { name: "Unit 1" } },
+      works: [
+        {
+          id: "jing-ye-si",
+          subject: "chinese",
+          book: "bx1",
+          unit: "u1",
+          title: "静夜思",
+          author: "李白",
+          kind: "poem",
+          sentences: [{ anchor: "s1", text: "床前明月光，疑是地上霜。" }],
+        },
+        {
+          id: "words",
+          subject: "english",
+          book: "yybx1",
+          unit: "u1",
+          title: "Unit 1 单词",
+          author: "人教版必修一",
+          kind: "word-list",
+          sentences: [],
+          vocabulary: [
+            {
+              anchor: "w001",
+              term: "abandon",
+              phonetic: "/əˈbændən/",
+              pos: "v.",
+              meaning: "放弃；抛弃",
+            },
+          ],
+        },
+        {
+          id: "phrases",
+          subject: "english",
+          book: "yybx1",
+          unit: "u1",
+          title: "Unit 1 短语",
+          author: "人教版必修一",
+          kind: "phrase-list",
+          vocabulary: [{ anchor: "p001", term: "take off", meaning: "起飞；脱下" }],
+        },
+      ],
+    }),
+  );
+}
+
+const pack = createPack();
+const englishOnlyPack: ContentPack = {
+  ...pack,
+  works: pack.works.filter((work) => work.subject === "english"),
+};
+const chineseOnlyPack: ContentPack = {
+  ...pack,
+  works: pack.works.filter((work) => work.subject === "chinese"),
+};
+
+describe("Web 英语词表界面", () => {
+  it("作品列表展示词条内容、词条数量与开始复习入口", () => {
+    const html = renderToStaticMarkup(
+      createElement(WorksPage, { pack, works: listWorks(pack), onOpenWork: () => {} }),
+    );
+    expect(html).toContain("abandon");
+    expect(html).toContain("/əˈbændən/");
+    expect(html).toContain("放弃；抛弃");
+    expect(html).toContain("开始复习");
+    expect(html).toContain("共 1 个词条");
+    expect(html).toContain("开始逐篇推进");
+    expect(html).toContain("共 1 句");
+    expect(html).toContain("床前明月光，疑是地上霜。");
+  });
+
+  it("到期复习页在英语词表内容包中显示筛选，并以中文释义提示、英文整词挖空", () => {
+    const html = renderToStaticMarkup(
+      createElement(DueReview, {
+        pack: englishOnlyPack,
+        state: createEmptyState(),
+        onRate: () => {},
+        onOpenWorks: () => {},
+      }),
+    );
+    expect(html).toContain("两者都选");
+    expect(html).toContain("只复习单词");
+    expect(html).toContain("只复习短语");
+    expect(html).toContain("释义提示");
+    expect(html).toContain("放弃；抛弃");
+    expect(html).toContain("_______");
+  });
+
+  it("只有中文作品时到期复习页不显示英语筛选", () => {
+    const html = renderToStaticMarkup(
+      createElement(DueReview, {
+        pack: chineseOnlyPack,
+        state: createEmptyState(),
+        onRate: () => {},
+        onOpenWorks: () => {},
+      }),
+    );
+    expect(html).not.toContain("只复习单词");
+    expect(html).not.toContain("两者都选");
+    expect(html).toContain("作品提示");
+    expect(html).toContain("《静夜思》");
+  });
+
+  it("逐篇推进英语短语时以释义为提示，挖空保留空格", () => {
+    const html = renderToStaticMarkup(
+      createElement(SequentialWalk, {
+        pack,
+        state: createEmptyState(),
+        workId: "english/yybx1/u1/phrases",
+        onRate: () => {},
+        onExit: () => {},
+      }),
+    );
+    expect(html).toContain("当前短语 · 挖空");
+    expect(html).toContain("释义提示");
+    expect(html).toContain("起飞；脱下");
+    expect(html).toContain("____ ___");
+  });
+});

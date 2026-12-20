@@ -41,7 +41,13 @@ export function SequentialWalk({ pack, state, workId, onRate, onExit }: Sequenti
   const shownRating = rating === null ? null : RATING_LABEL[rating];
   const revealed = shownRating !== null;
   const isLast = index + 1 >= total;
-  const isSentenceCloze = cue.kind !== "meaning";
+  const clozeLabel = revealed
+    ? "答案"
+    : cue.kind === "meaning"
+      ? queue.work.kind === "phrase-list"
+        ? "当前短语 · 挖空"
+        : "当前单词 · 挖空"
+      : "当前句 · 整句挖空";
 
   function chooseRating(value: Rating) {
     if (revealed) return;
@@ -81,7 +87,7 @@ export function SequentialWalk({ pack, state, workId, onRate, onExit }: Sequenti
       </section>
 
       <section className={`cloze-card${revealed ? " revealed" : ""}`} aria-label="当前内容">
-        <p className="label">{revealed ? "答案" : isSentenceCloze ? "当前句 · 整句挖空" : "当前单词 · 挖空"}</p>
+        <p className="label">{clozeLabel}</p>
         {revealed ? (
           <p className="answer-text">{item.answer}</p>
         ) : (
