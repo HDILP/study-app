@@ -8,7 +8,9 @@
 
 - `packages/core`：TypeScript 核心库（内容包解析、学习状态、复习队列），不含界面和存储。
 - `apps/web`：React + Vite 的 Web UI，当前把内容包与学习状态保存在页面内存中。
-- `docs/`：ADR 与 Agent 约定；领域词汇表是仓库根目录的 `GLOSSARY.md`。
+- `apps/desktop`：Tauri v2 的 Windows 桌面壳，只加载 `apps/web` 的构建产物。
+- `apps/mobile`：Capacitor 8 的 Android 壳与 Android 工程，加载同一份 `apps/web` 构建产物。
+- `docs/`：ADR、打包说明（`docs/packaging.md`）与 Agent 约定；领域词汇表是仓库根目录的 `GLOSSARY.md`。
 - `.scratch/`：本地 markdown 任务与 spec。
 
 内容包不进代码仓库（ADR-0002），仓库只包含代码和格式定义。
@@ -22,6 +24,16 @@ npm test           # 运行核心库测试（Vitest）
 npm run typecheck  # 检查全部包的 TypeScript 类型
 npm run build      # 构建 Web 静态站点
 ```
+
+现代端打包（Windows 用 Tauri、Android 用 Capacitor）共用 `apps/web`：
+
+```bash
+npm run package:desktop  # 打包 Windows 桌面安装包（需 Rust，在 Windows 上执行）
+npm run dev:desktop      # 以 Tauri 桌面窗口调试（需 Rust）
+npm run package:android  # 构建前端并同步到 Android 工程（APK 需 JDK 21 与 Android SDK 36）
+```
+
+前置依赖、产物位置与人工验收步骤见 `docs/packaging.md`。
 
 ## 运行时内容包 JSON
 
