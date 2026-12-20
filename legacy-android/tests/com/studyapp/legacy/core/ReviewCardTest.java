@@ -10,7 +10,11 @@ public final class ReviewCardTest {
             public void run() {
                 TestSupport.assertEquals("＿＿＿，＿＿＿＿！", Cloze.mask("噫吁嚱，危乎高哉！"), "整句挖空保留标点");
                 TestSupport.assertEquals("＿＿； ＿＿", Cloze.mask("放弃； 抛弃"), "保留分号与空格");
-                TestSupport.assertEquals("＿＿＿＿＿＿＿ ＿＿＿＿", Cloze.mask("abandon word"), "英文词等长掩码保留空格");
+                TestSupport.assertEquals("＿＿＿＿＿＿＿ ＿＿＿＿", Cloze.mask("abandon word"), "全角掩码保留空格");
+                TestSupport.assertEquals("_______ ____", Cloze.maskEnglish("abandon word"), "英文答案半角掩码保留空格");
+                TestSupport.assertEquals("____ ___", Cloze.maskEnglish("take off"), "英文短语半角掩码保留空格");
+                TestSupport.assertEquals("", Cloze.maskEnglish(""), "英文空串");
+                TestSupport.assertEquals("", Cloze.maskEnglish(null), "英文 null 安全");
                 TestSupport.assertEquals("", Cloze.mask(""), "空串");
                 TestSupport.assertEquals("", Cloze.mask(null), "null 安全");
                 String source = "啊呀呀，多么高峻！";
@@ -80,25 +84,26 @@ public final class ReviewCardTest {
 
                 LegacySchedule.Unit word = new LegacySchedule.Unit(
                     "english/yybx1/u1/w001", "english/yybx1/u1/words",
-                    "word", "w001", 6, "abandon", "放弃；抛弃",
+                    "word", "w001", 6, "放弃；抛弃", "abandon",
                     "/əˈbændən/ v.", null);
                 ReviewCard wordCard = ReviewCard.forUnit(word);
                 TestSupport.assertEquals("单词", wordCard.cueLabel, "单词提示标签");
-                TestSupport.assertTrue(wordCard.cueText.indexOf("abandon") >= 0, "单词提示包含英文词");
+                TestSupport.assertTrue(wordCard.cueText.indexOf("放弃；抛弃") >= 0, "单词提示是中文释义");
                 TestSupport.assertTrue(wordCard.cueText.indexOf("/əˈbændən/ v.") >= 0, "单词提示包含音标词性");
-                TestSupport.assertEquals("＿＿；＿＿", wordCard.maskedAnswer, "释义挖空");
-                TestSupport.assertEquals("放弃；抛弃", wordCard.answer, "单词答案");
-                TestSupport.assertEquals("释义", wordCard.answerLabel, "单词答案标签");
-                TestSupport.assertFalse(wordCard.cueText.indexOf("放弃") >= 0, "提示不泄露释义");
+                TestSupport.assertEquals("_______", wordCard.maskedAnswer, "英文答案半角挖空");
+                TestSupport.assertEquals("abandon", wordCard.answer, "单词答案是英文词条");
+                TestSupport.assertEquals("单词", wordCard.answerLabel, "单词答案标签");
+                TestSupport.assertFalse(wordCard.cueText.indexOf("abandon") >= 0, "提示不泄露英文词条");
 
                 LegacySchedule.Unit phrase = new LegacySchedule.Unit(
                     "english/yybx1/u1/p001", "english/yybx1/u1/phrases",
-                    "phrase", "p001", 8, "take off", "起飞；脱下", null, null);
+                    "phrase", "p001", 8, "起飞；脱下", "take off", null, null);
                 ReviewCard phraseCard = ReviewCard.forUnit(phrase);
                 TestSupport.assertEquals("短语", phraseCard.cueLabel, "短语提示标签");
-                TestSupport.assertEquals("take off", phraseCard.cueText, "短语提示");
-                TestSupport.assertEquals("＿＿；＿＿", phraseCard.maskedAnswer, "短语释义挖空");
-                TestSupport.assertEquals("释义", phraseCard.answerLabel, "短语答案标签");
+                TestSupport.assertEquals("起飞；脱下", phraseCard.cueText, "短语提示是中文释义");
+                TestSupport.assertEquals("____ ___", phraseCard.maskedAnswer, "英文短语半角挖空保留空格");
+                TestSupport.assertEquals("take off", phraseCard.answer, "短语答案是英文短语");
+                TestSupport.assertEquals("短语", phraseCard.answerLabel, "短语答案标签");
 
                 LegacySchedule.Unit unknown = new LegacySchedule.Unit(
                     "unknown", "work", "character-error", "x", 0,

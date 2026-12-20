@@ -1,6 +1,7 @@
 import {
   createEmptyState,
   importContentPack,
+  type CharacterError,
   type ContentPack,
   type LearningState,
   type Rating,
@@ -11,31 +12,16 @@ import {
   DEFAULT_STUDY_SETTINGS,
   normalizeStudySettings,
   type ResolvedStudySettings,
-} from "./settings.ts";
+} from "./settings";
 
 export const CONTENT_PACK_KEY = "study-app.pack";
 export const LEARNING_STATE_KEY = "study-app.state";
 export const SETTINGS_KEY = "study-app.settings";
 
-/** 兼容旧调用方/测试的别名：与 settings.ts 共用同一套默认值与类型。 */
-export type AppSettings = ResolvedStudySettings;
-export const DEFAULT_SETTINGS: ResolvedStudySettings = DEFAULT_STUDY_SETTINGS;
-
 /** 浏览器 localStorage 的最小接口，便于在 Node 测试里注入替身。 */
 export interface KeyValueStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
-}
-
-interface StoredCharacterError {
-  readonly sentenceUnitId: string;
-  readonly charIndex: number;
-  readonly char: string;
-  readonly markedAt: string;
-}
-
-interface StoredLearningState extends LearningState {
-  readonly characterErrors?: readonly StoredCharacterError[];
 }
 
 function resolveStorage(storage?: KeyValueStorage | null): KeyValueStorage | null {
@@ -61,7 +47,7 @@ function isTimestamp(value: unknown): value is string {
 
 function parseRating(value: unknown): Rating | null {
   if (value === "remember" || value === "forgot" || value === "wrong") {
-    return value as Rating;
+    return value;
   }
   return null;
 }
@@ -75,7 +61,7 @@ function parseReview(value: unknown): ReviewRecord | null {
   return { unitId: value.unitId, reviewedAt: value.reviewedAt, rating };
 }
 
-function parseCharacterError(value: unknown): StoredCharacterError | null {
+function parseCharacterError(value: unknown): CharacterError | null {
   if (!isRecord(value)) return null;
   if (
     !isNonEmptyString(value.sentenceUnitId) ||
@@ -95,7 +81,8 @@ function parseCharacterError(value: unknown): StoredCharacterError | null {
   };
 }
 
-function parseLearningState(value: unknown): StoredLearningState | null {
+/** 宽容解析 localStorage 里缓存的学习状态；坏数据返回 null。 */
+function deserializeCachedState(value: unknown): LearningState | null {
   if (!isRecord(value) || value.schema !== "study-app/state@1") return null;
   if (!Array.isArray(value.reviews)) return null;
 
@@ -110,7 +97,7 @@ function parseLearningState(value: unknown): StoredLearningState | null {
     return { schema: "study-app/state@1", reviews };
   }
   if (!Array.isArray(value.characterErrors)) return null;
-  const characterErrors: StoredCharacterError[] = [];
+  const characterErrors: CharacterError[] = [];
   for (const item of value.characterErrors) {
     const error = parseCharacterError(item);
     if (!error) return null;
@@ -147,7 +134,7 @@ export function loadLearningState(storage?: KeyValueStorage | null): LearningSta
   try {
     const raw = target.getItem(LEARNING_STATE_KEY);
     if (raw === null) return createEmptyState();
-    return parseLearningState(JSON.parse(raw)) ?? createEmptyState();
+    return deserializeCachedState(JSON.parse(raw)) ?? createEmptyState();
   } catch {
     return createEmptyState();
   }

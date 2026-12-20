@@ -4,9 +4,10 @@ export type ImportResult = { ok: true } | { ok: false; error: string };
 
 interface ImportPanelProps {
   onImport: (jsonText: string) => ImportResult;
+  onCancel?: () => void;
 }
 
-export function ImportPanel({ onImport }: ImportPanelProps) {
+export function ImportPanel({ onImport, onCancel }: ImportPanelProps) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -80,6 +81,11 @@ export function ImportPanel({ onImport }: ImportPanelProps) {
         <button type="button" className="button primary" disabled={text.trim() === ""} onClick={() => submit(text)}>
           导入内容包
         </button>
+        {onCancel && (
+          <button type="button" className="button ghost" onClick={onCancel}>
+            取消
+          </button>
+        )}
       </div>
     </section>
   );

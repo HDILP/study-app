@@ -224,4 +224,41 @@ describe("时钟校验", () => {
     expect(checkClockSkew(reviews, new Date(now), { toleranceMs: 60_000 }).skewed).toBe(true);
     expect(checkClockSkew(reviews, now, { toleranceMs: 120_000 }).skewed).toBe(false);
   });
+
+  it("提供 exportedAt 时，与本机时间相差超过容差（慢时钟与快时钟）都报偏离", () => {
+    const reviews = [review(S1, "2026-01-10T11:00:00.000Z", "remember")];
+
+    const slowClock = checkClockSkew(reviews, now, {
+      exportedAt: "2026-01-10T09:00:00.000Z",
+    });
+    expect(slowClock.skewed).toBe(true);
+    expect(slowClock.futureRecordCount).toBe(0);
+    expect(slowClock.maxFutureSkewMs).toBe(0);
+    expect(slowClock.message).toContain("时钟");
+    expect(slowClock.message).toContain("校正");
+
+    const fastClock = checkClockSkew(reviews, now, {
+      exportedAt: "2026-01-10T12:30:00.000Z",
+    });
+    expect(fastClock.skewed).toBe(true);
+    expect(fastClock.futureRecordCount).toBe(0);
+    expect(fastClock.message).toContain("时钟");
+    expect(fastClock.message).toContain("校正");
+
+    const withinTolerance = checkClockSkew(reviews, now, {
+      exportedAt: "2026-01-10T11:57:00.000Z",
+    });
+    expect(withinTolerance).toEqual({
+      skewed: false,
+      maxFutureSkewMs: 0,
+      futureRecordCount: 0,
+      message: null,
+    });
+
+    const dateExport = checkClockSkew(reviews, new Date(now), {
+      exportedAt: new Date("2026-01-10T08:00:00.000Z"),
+      toleranceMs: 60_000,
+    });
+    expect(dateExport.skewed).toBe(true);
+  });
 });

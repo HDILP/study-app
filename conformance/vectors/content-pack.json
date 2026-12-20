@@ -1,7 +1,7 @@
 {
   "schema": "study-app/conformance@1",
   "suite": "content-pack",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "cases": [
     {
       "id": "content-pack/valid/legacy-minimal",

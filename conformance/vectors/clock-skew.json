@@ -1,7 +1,7 @@
 {
   "schema": "study-app/conformance@1",
   "suite": "clock-skew",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "cases": [
     {
       "id": "clock-skew/past-and-now-not-skewed",
@@ -153,6 +153,60 @@
         ],
         "now": "2026-01-10T12:00:00.000Z",
         "toleranceMs": 120000
+      },
+      "expect": {
+        "skewed": false,
+        "maxFutureSkewMs": 0,
+        "futureRecordCount": 0,
+        "message": "null"
+      }
+    },
+    {
+      "id": "clock-skew/exported-at-past-beyond-tolerance-skewed",
+      "kind": "clock-skew",
+      "description": "导出时间早于本机时间超过容差（本机时钟过慢）也报偏离：skewed=true、message 非空",
+      "input": {
+        "reviews": [
+          {
+            "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+            "reviewedAt": "2026-01-10T09:00:00.000Z",
+            "rating": "remember"
+          }
+        ],
+        "now": "2026-01-10T12:00:00.000Z",
+        "exportedAt": "2026-01-10T09:00:00.000Z"
+      },
+      "expect": {
+        "skewed": true,
+        "maxFutureSkewMs": 0,
+        "futureRecordCount": 0,
+        "message": "text"
+      }
+    },
+    {
+      "id": "clock-skew/exported-at-future-beyond-tolerance-skewed",
+      "kind": "clock-skew",
+      "description": "导出时间晚于本机时间超过容差（本机时钟过慢或文件来自时钟偏快设备）也报偏离",
+      "input": {
+        "reviews": [],
+        "now": "2026-01-10T12:00:00.000Z",
+        "exportedAt": "2026-01-10T13:00:00.000Z"
+      },
+      "expect": {
+        "skewed": true,
+        "maxFutureSkewMs": 0,
+        "futureRecordCount": 0,
+        "message": "text"
+      }
+    },
+    {
+      "id": "clock-skew/exported-at-within-tolerance-not-skewed",
+      "kind": "clock-skew",
+      "description": "导出时间与当前时间相差不超过默认容差时不报偏离",
+      "input": {
+        "reviews": [],
+        "now": "2026-01-10T12:00:00.000Z",
+        "exportedAt": "2026-01-10T11:57:00.000Z"
       },
       "expect": {
         "skewed": false,

@@ -161,9 +161,15 @@ describe("到期复习队列", () => {
     expect(notYetDue.backlog).toBe(0);
 
     const dueTime = getUnitSchedule(pack, afterRemember, S1, { now: T0 })!.dueAt;
-    const dueNow = buildReviewQueue(pack, afterRemember, { now: dueTime });
-    expect(dueNow.items.map((item) => item.unitId)).toEqual([S1, S2]);
-    expect(dueNow.backlog).toBe(1);
+    // 同一 UTC 日内已复习过的单元不再回到队列，避免同日学习步无限补位
+    const sameDay = buildReviewQueue(pack, afterRemember, { now: dueTime });
+    expect(sameDay.items.map((item) => item.unitId)).toEqual([S2]);
+    expect(sameDay.backlog).toBe(1);
+    const nextDay = buildReviewQueue(pack, afterRemember, {
+      now: "2026-01-02T00:00:00.000Z",
+    });
+    expect(nextDay.items.map((item) => item.unitId)).toEqual([S1, S2]);
+    expect(nextDay.backlog).toBe(1);
   });
 
   it("最久没复习的复习单元排在队列前面，并列按 unitId 升序", () => {
@@ -243,6 +249,58 @@ describe("到期复习队列", () => {
     expect(queue.backlog).toBe(0);
   });
 
+  it("每日上限按当前 UTC 日已复习的不同单元数计算，今日已复习单元不再入队", () => {
+    const manyPack = importContentPack(
+      createPackJson([
+        { anchor: "s1", text: "一" },
+        { anchor: "s2", text: "二" },
+        { anchor: "s3", text: "三" },
+        { anchor: "s4", text: "四" },
+      ]),
+    );
+    const id = (anchor: string) => `chinese/bx1/u1/jing-ye-si/${anchor}`;
+    const now = "2026-01-01T08:00:00.000Z";
+    let state = createEmptyState();
+    state = recordReview(manyPack, state, id("s1"), "remember", "2026-01-01T01:00:00.000Z");
+    state = recordReview(manyPack, state, id("s2"), "remember", "2026-01-01T02:00:00.000Z");
+
+    const exhausted = buildReviewQueue(manyPack, state, { now, dailyCap: 2 });
+    expect(exhausted.items).toEqual([]);
+
+    // 同一单元同日重复评分只算一个不同单元；剩余额度 1，今日已复习单元被排除
+    const repeated = recordReview(manyPack, state, id("s1"), "forgot", "2026-01-01T03:00:00.000Z");
+    const oneLeft = buildReviewQueue(manyPack, repeated, { now, dailyCap: 3 });
+    expect(oneLeft.items.map((item) => item.unitId)).toEqual([id("s3")]);
+
+    // cap 可配置：cap=1 时今日已复习 2 个单元，额度为 0
+    expect(buildReviewQueue(manyPack, state, { now, dailyCap: 1 }).items).toEqual([]);
+  });
+
+  it("每日上限额度在 UTC 次日恢复", () => {
+    const manyPack = importContentPack(
+      createPackJson([
+        { anchor: "s1", text: "一" },
+        { anchor: "s2", text: "二" },
+        { anchor: "s3", text: "三" },
+        { anchor: "s4", text: "四" },
+      ]),
+    );
+    const id = (anchor: string) => `chinese/bx1/u1/jing-ye-si/${anchor}`;
+    let state = createEmptyState();
+    state = recordReview(manyPack, state, id("s1"), "remember", "2026-01-01T01:00:00.000Z");
+    state = recordReview(manyPack, state, id("s2"), "remember", "2026-01-01T02:00:00.000Z");
+
+    expect(
+      buildReviewQueue(manyPack, state, { now: "2026-01-01T23:59:59.000Z", dailyCap: 2 }).items,
+    ).toEqual([]);
+
+    const nextDay = buildReviewQueue(manyPack, state, {
+      now: "2026-01-02T00:00:00.000Z",
+      dailyCap: 2,
+    });
+    expect(nextDay.items.map((item) => item.unitId)).toEqual([id("s1"), id("s2")]);
+  });
+
   it("积压回落到每日上限以内后恢复引入新单元", () => {
     const manyPack = importContentPack(
       createPackJson([
@@ -269,7 +327,16 @@ describe("到期复习队列", () => {
 
     expect(resumed.backlog).toBe(1);
     expect(resumed.pausedNew).toBe(false);
-    expect(resumed.items.map((item) => item.unitId)).toEqual([id("s3"), id("s4")]);
+    // 今日已复习 2 个不同单元，达到 cap=2 后当日队列为空
+    expect(resumed.items).toEqual([]);
+
+    // 次日额度恢复，积压已回落，重新引入新单元
+    const nextDay = buildReviewQueue(manyPack, caughtUp, {
+      now: "2026-01-02T00:00:00.000Z",
+      dailyCap: 2,
+    });
+    expect(nextDay.items).toHaveLength(2);
+    expect(nextDay.items[0]!.unitId).toBe(id("s3"));
   });
 });
 
@@ -348,7 +415,15 @@ describe("考试日期与目标留存率", () => {
       examDate: "2026-06-01",
     });
     expect(atDue.backlog).toBe(1);
-    expect(atDue.items.map((item) => item.unitId)).toContain(S1);
+    // 同一 UTC 日已复习过的单元不再补位；积压仍按 dueAt 计数
+    expect(atDue.items.map((item) => item.unitId)).not.toContain(S1);
+
+    const nextDay = buildReviewQueue(pack, prepared, {
+      now: "2026-06-02T00:00:00.000Z",
+      examDate: "2026-06-01",
+    });
+    expect(nextDay.backlog).toBe(1);
+    expect(nextDay.items.map((item) => item.unitId)).toContain(S1);
   });
 });
 

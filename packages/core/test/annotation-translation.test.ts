@@ -275,7 +275,19 @@ describe("注释与翻译复习单元", () => {
     ).toISOString();
     const dueAgain = buildReviewQueue(pack, afterTranslation, { now: bothDueAt });
     expect(dueAgain.backlog).toBe(2);
+    // 同一 UTC 日内已复习过的注释与翻译不再补位，其余单元仍在队列
     expect(dueAgain.items.map((item) => item.unitId)).toEqual([
+      S1,
+      S1_A2,
+      S2,
+      S2_A1,
+    ]);
+
+    const nextDay = buildReviewQueue(pack, afterTranslation, {
+      now: new Date(Date.parse(T0) + 24 * 60 * 60 * 1000).toISOString(),
+    });
+    expect(nextDay.backlog).toBe(2);
+    expect(nextDay.items.map((item) => item.unitId)).toEqual([
       S1_A1,
       S1_T,
       S1,

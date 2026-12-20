@@ -4,7 +4,7 @@ import {
   DEFAULT_STUDY_SETTINGS,
   formatExamCountdown,
   normalizeStudySettings,
-} from "../src/settings.ts";
+} from "../src/settings";
 
 describe("学习设置", () => {
   it("默认每日上限 100、未设置考试日期、错字标记开启", () => {

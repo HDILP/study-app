@@ -1,56 +1,47 @@
 import { useMemo, useState } from "react";
 import {
-  buildReviewQueue,
   isVocabularyWork,
   type ContentPack,
   type LearningState,
   type Rating,
   type ReviewItem,
-  type UnitKind,
+  type ReviewQueue,
 } from "@study-app/core";
-import { MarkableAnswer } from "./MarkableAnswer";
-import { maskEnglishAnswer, maskSentence } from "./cloze";
-import { sentenceUnitIdForItem } from "./characterErrors";
-import { CueBody, cueLabel } from "./CueView";
-import { RATING_LABEL } from "./labels";
+import { answerLabel } from "./CueView";
+import { ReviewStage } from "./ReviewStage";
 import { ScopeFilter } from "./ScopeFilter";
-import { formatExamCountdown, type ResolvedStudySettings } from "./settings.ts";
+import { nextReviewLabel } from "./nextReview";
+import { formatExamCountdown, type ResolvedStudySettings } from "./settings";
 import { VocabKindFilter, type VocabKindSelection } from "./VocabKindFilter";
-
-// 英语筛选只影响英语词条：选择单词或短语时仍保留中文句子、注释、翻译与错字单元。
-const NON_VOCABULARY_KINDS: readonly UnitKind[] = [
-  "sentence",
-  "annotation",
-  "translation",
-  "character-error",
-];
 
 interface DueReviewProps {
   pack: ContentPack;
   state: LearningState;
   settings: ResolvedStudySettings;
+  /** 由 App 统一按相同范围与设置计算的到期队列（header 积压与到期页共用） */
+  queue: ReviewQueue & { mode: "due" };
   selectedUnits: readonly string[];
   onSelectedUnitsChange: (units: string[]) => void;
+  vocabKind: VocabKindSelection;
+  onVocabKindChange: (kind: VocabKindSelection) => void;
   onRate: (unitId: string, rating: Rating) => void;
   onToggleCharacterError: (sentenceUnitId: string, charIndex: number) => void;
   onOpenWorks: () => void;
-}
-
-function maskAnswer(item: ReviewItem): string {
-  return item.cue.kind === "meaning" ? maskEnglishAnswer(item.answer) : maskSentence(item.answer);
 }
 
 export function DueReview({
   pack,
   state,
   settings,
+  queue,
   selectedUnits,
   onSelectedUnitsChange,
+  vocabKind,
+  onVocabKindChange,
   onRate,
   onToggleCharacterError,
   onOpenWorks,
 }: DueReviewProps) {
-  const [vocabKind, setVocabKind] = useState<VocabKindSelection>("all");
   const activeSelectedUnits = useMemo(
     () => selectedUnits.filter((unitKey) => unitKey in pack.units),
     [pack, selectedUnits],
@@ -59,35 +50,25 @@ export function DueReview({
     () => pack.works.some((work) => isVocabularyWork(work)),
     [pack],
   );
-  const queue = useMemo(() => {
-    const base = { examDate: settings.examDate, dailyCap: settings.dailyCap };
-    const scope: { units?: readonly string[]; unitKinds?: readonly UnitKind[] } = {};
-    if (activeSelectedUnits.length > 0) scope.units = activeSelectedUnits;
-    if (vocabKind !== "all") scope.unitKinds = [vocabKind, ...NON_VOCABULARY_KINDS];
-    const hasScope = scope.units !== undefined || scope.unitKinds !== undefined;
-    return buildReviewQueue(pack, state, hasScope ? { ...base, scope } : base);
-  }, [pack, state, activeSelectedUnits, settings.examDate, settings.dailyCap, vocabKind]);
   const examText = formatExamCountdown(queue.daysUntilExam ?? null);
   const [answered, setAnswered] = useState<{ item: ReviewItem; rating: Rating } | null>(null);
   const item = queue.items[0];
   const revealed = answered !== null;
   const shown = answered?.item ?? item;
-  const shownRating = answered === null ? null : RATING_LABEL[answered.rating];
-  const sentenceUnitId = shown ? sentenceUnitIdForItem(pack, shown.unitId) : null;
-  const canMarkErrors =
-    revealed &&
-    answered?.rating === "wrong" &&
-    settings.errorMarkingEnabled &&
-    sentenceUnitId !== null;
+  const clozeLabel = shown ? answerLabel(shown.cue) : "";
+  const nextReviewText =
+    answered !== null && shown
+      ? nextReviewLabel(pack, state, shown.unitId, settings.examDate)
+      : null;
 
   function handleScopeChange(units: string[]) {
     setAnswered(null);
     onSelectedUnitsChange(units);
   }
 
-  function changeVocabKind(next: VocabKindSelection) {
-    setVocabKind(next);
+  function handleVocabKindChange(next: VocabKindSelection) {
     setAnswered(null);
+    onVocabKindChange(next);
   }
 
   if (!shown) {
@@ -110,7 +91,7 @@ export function DueReview({
           onChange={handleScopeChange}
         />
         {hasEnglishVocabulary && (
-          <VocabKindFilter value={vocabKind} onChange={changeVocabKind} />
+          <VocabKindFilter value={vocabKind} onChange={handleVocabKindChange} />
         )}
         <p className="empty-state">
           {filtered
@@ -154,7 +135,9 @@ export function DueReview({
         selectedUnits={activeSelectedUnits}
         onChange={handleScopeChange}
       />
-      {hasEnglishVocabulary && <VocabKindFilter value={vocabKind} onChange={changeVocabKind} />}
+      {hasEnglishVocabulary && (
+        <VocabKindFilter value={vocabKind} onChange={handleVocabKindChange} />
+      )}
 
       {queue.pausedNew && (
         <p className="due-notice" role="status">
@@ -162,69 +145,19 @@ export function DueReview({
         </p>
       )}
 
-      <section className="cue-card" aria-label="提示">
-        <p className="label">{cueLabel(shown.cue)}</p>
-        <CueBody cue={shown.cue} />
-      </section>
-
-      <section className={`cloze-card${revealed ? " revealed" : ""}`} aria-label="答案">
-        <p className="label">{revealed ? "答案" : "回忆后自评"}</p>
-        {revealed ? (
-          canMarkErrors && sentenceUnitId ? (
-            <MarkableAnswer
-              text={shown.answer}
-              sentenceUnitId={sentenceUnitId}
-              state={state}
-              onToggleCharacterError={onToggleCharacterError}
-            />
-          ) : (
-            <p className="answer-text">{shown.answer}</p>
-          )
-        ) : (
-          <p className="cloze-text" aria-label="答案挖空">
-            {maskAnswer(shown)}
-          </p>
-        )}
-      </section>
-
-      {shownRating === null ? (
-        <div className="rating-row" role="group" aria-label="评分">
-          <button
-            type="button"
-            className="button rating remember"
-            onClick={() => chooseRating("remember")}
-          >
-            记得
-          </button>
-          <button
-            type="button"
-            className="button rating forgot"
-            onClick={() => chooseRating("forgot")}
-          >
-            不记得
-          </button>
-          <button
-            type="button"
-            className="button rating wrong"
-            onClick={() => chooseRating("wrong")}
-          >
-            答错
-          </button>
-        </div>
-      ) : (
-        <div className="after-rating">
-          <p className="recorded" role="status">
-            已记录：{shownRating}
-          </p>
-          <button type="button" className="button primary" onClick={goNext}>
-            下一题
-          </button>
-        </div>
-      )}
-
-      <p className="walk-hint">
-        {revealed ? "核对答案后继续。" : "在脑中回忆，再选择你的评分。"}
-      </p>
+      <ReviewStage
+        pack={pack}
+        state={state}
+        item={shown}
+        rating={answered?.rating ?? null}
+        clozeLabel={clozeLabel}
+        errorMarkingEnabled={settings.errorMarkingEnabled}
+        nextReviewText={nextReviewText}
+        nextButtonLabel="下一题"
+        onChooseRating={chooseRating}
+        onToggleCharacterError={onToggleCharacterError}
+        onNext={goNext}
+      />
     </section>
   );
 }

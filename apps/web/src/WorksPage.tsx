@@ -1,21 +1,9 @@
-import type { ContentPack, WorkSummary } from "@study-app/core";
+import { isVocabularyWork, type ContentPack, type WorkSummary } from "@study-app/core";
 
 interface WorksPageProps {
   pack: ContentPack;
   works: WorkSummary[];
   onOpenWork: (workId: string) => void;
-}
-
-function workExtras(pack: ContentPack, workId: string) {
-  const rawWork = pack.works.find((candidate) => candidate.id === workId);
-  const annotationCount =
-    rawWork?.sentences.reduce(
-      (count, sentence) => count + (sentence.annotations?.length ?? 0),
-      0,
-    ) ?? 0;
-  const translationCount =
-    rawWork?.sentences.filter((sentence) => sentence.translation !== undefined).length ?? 0;
-  return { annotationCount, translationCount };
 }
 
 export function WorksPage({ pack, works, onOpenWork }: WorksPageProps) {
@@ -33,9 +21,8 @@ export function WorksPage({ pack, works, onOpenWork }: WorksPageProps) {
 
       <div className="work-list">
         {works.map((work) => {
-          const { annotationCount, translationCount } = workExtras(pack, work.id);
           const vocabulary = work.vocabulary;
-          const isVocabulary = vocabulary !== undefined;
+          const isVocabulary = isVocabularyWork(work);
           return (
             <article className="work-card" key={work.id}>
               <header className="work-header">
@@ -50,7 +37,7 @@ export function WorksPage({ pack, works, onOpenWork }: WorksPageProps) {
 
               {isVocabulary ? (
                 <ol className="vocab-list" aria-label={`${work.title}的词条`}>
-                  {vocabulary.map((entry) => (
+                  {(vocabulary ?? []).map((entry) => (
                     <li className="vocab-item" key={entry.anchor}>
                       <span className="vocab-term">{entry.term}</span>
                       {entry.phonetic && <span className="vocab-phonetic">{entry.phonetic}</span>}
@@ -73,12 +60,12 @@ export function WorksPage({ pack, works, onOpenWork }: WorksPageProps) {
                 </button>
                 <span className="muted small">
                   {isVocabulary ? (
-                    `共 ${vocabulary.length} 个词条`
+                    `共 ${(vocabulary ?? []).length} 个词条`
                   ) : (
                     <>
                       共 {work.sentences.length} 句
-                      {annotationCount > 0 && ` · ${annotationCount} 条注释`}
-                      {translationCount > 0 && ` · ${translationCount} 句译文`}
+                      {work.annotationCount > 0 && ` · ${work.annotationCount} 条注释`}
+                      {work.translationCount > 0 && ` · ${work.translationCount} 句译文`}
                     </>
                   )}
                 </span>

@@ -1,7 +1,7 @@
 {
   "schema": "study-app/conformance@1",
   "suite": "learning-state",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "cases": [
     {
       "id": "learning-state/parse/valid/minimal",

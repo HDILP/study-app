@@ -5,7 +5,8 @@ import { createEmptyState, importContentPack, listWorks, type ContentPack } from
 import { DueReview } from "../src/DueReview";
 import { SequentialWalk } from "../src/SequentialWalk";
 import { WorksPage } from "../src/WorksPage";
-import { DEFAULT_STUDY_SETTINGS } from "../src/settings.ts";
+import { buildDueQueue } from "../src/dueQueue";
+import { DEFAULT_STUDY_SETTINGS } from "../src/settings";
 
 function createPack(): ContentPack {
   return importContentPack(
@@ -91,13 +92,18 @@ describe("Web 英语词表界面", () => {
   });
 
   it("到期复习页在英语词表内容包中显示筛选，并以中文释义提示、英文整词挖空", () => {
+    const state = createEmptyState();
+    const queue = buildDueQueue(englishOnlyPack, state, DEFAULT_STUDY_SETTINGS, [], "all");
     const html = renderToStaticMarkup(
       createElement(DueReview, {
         pack: englishOnlyPack,
-        state: createEmptyState(),
+        state,
         settings: DEFAULT_STUDY_SETTINGS,
+        queue,
         selectedUnits: [],
         onSelectedUnitsChange: () => {},
+        vocabKind: "all",
+        onVocabKindChange: () => {},
         onRate: () => {},
         onToggleCharacterError: () => {},
         onOpenWorks: () => {},
@@ -112,13 +118,18 @@ describe("Web 英语词表界面", () => {
   });
 
   it("只有中文作品时到期复习页不显示英语筛选", () => {
+    const state = createEmptyState();
+    const queue = buildDueQueue(chineseOnlyPack, state, DEFAULT_STUDY_SETTINGS, [], "all");
     const html = renderToStaticMarkup(
       createElement(DueReview, {
         pack: chineseOnlyPack,
-        state: createEmptyState(),
+        state,
         settings: DEFAULT_STUDY_SETTINGS,
+        queue,
         selectedUnits: [],
         onSelectedUnitsChange: () => {},
+        vocabKind: "all",
+        onVocabKindChange: () => {},
         onRate: () => {},
         onToggleCharacterError: () => {},
         onOpenWorks: () => {},
@@ -128,6 +139,30 @@ describe("Web 英语词表界面", () => {
     expect(html).not.toContain("两者都选");
     expect(html).toContain("作品提示");
     expect(html).toContain("《静夜思》");
+  });
+
+  it("只复习单词时队列只含单词单元，不带中文单元与短语单元", () => {
+    const state = createEmptyState();
+    const queue = buildDueQueue(pack, state, DEFAULT_STUDY_SETTINGS, [], "word");
+    const html = renderToStaticMarkup(
+      createElement(DueReview, {
+        pack,
+        state,
+        settings: DEFAULT_STUDY_SETTINGS,
+        queue,
+        selectedUnits: [],
+        onSelectedUnitsChange: () => {},
+        vocabKind: "word",
+        onVocabKindChange: () => {},
+        onRate: () => {},
+        onToggleCharacterError: () => {},
+        onOpenWorks: () => {},
+      }),
+    );
+    expect(html).toContain("释义提示");
+    expect(html).toContain("放弃；抛弃");
+    expect(html).not.toContain("《静夜思》");
+    expect(html).not.toContain("起飞；脱下");
   });
 
   it("逐篇推进英语短语时以释义为提示，挖空保留空格", () => {

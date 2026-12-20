@@ -1,3 +1,5 @@
+import { daysInMonth, parseExamDateParts } from "./examDate.ts";
+import { characterErrorUnitId } from "./units.ts";
 import type {
   CharacterError,
   ContentPack,
@@ -36,19 +38,8 @@ const DEFAULT_SETTINGS = {
 const ISO_TIMESTAMP_PATTERN =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
-const EXAM_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-
 function isDict(value: unknown): value is Dict {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isLeapYear(year: number): boolean {
-  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
-}
-
-function daysInMonth(year: number, month: number): number {
-  const days = [31, isLeapYear(year) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  return days[month - 1] ?? 0;
 }
 
 function requireNonEmptyString(source: Dict, key: string, where: string): string {
@@ -155,14 +146,7 @@ function parseExamDate(value: unknown, where: string): string | null {
   if (typeof value !== "string") {
     throw new LearningStateFileError(`${where} 必须是 YYYY-MM-DD 字符串或 null`);
   }
-  const match = EXAM_DATE_PATTERN.exec(value);
-  if (!match) {
-    throw new LearningStateFileError(`${where} 必须是 YYYY-MM-DD 格式：${value}`);
-  }
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
+  if (parseExamDateParts(value) === null) {
     throw new LearningStateFileError(`${where} 不是有效的日期：${value}`);
   }
   return value;
@@ -242,7 +226,7 @@ export function mergeLearningStates(a: LearningState, b: LearningState): Learnin
 
   const errorsByUnit = new Map<string, { error: CharacterError; time: number }>();
   for (const error of [...(a.characterErrors ?? []), ...(b.characterErrors ?? [])]) {
-    const unitId = `${error.sentenceUnitId}.e${error.charIndex}`;
+    const unitId = characterErrorUnitId(error.sentenceUnitId, error.charIndex);
     const time = timeOfTimestamp(error.markedAt);
     const existing = errorsByUnit.get(unitId);
     if (existing === undefined || time < existing.time) {
@@ -270,11 +254,15 @@ export interface ClockSkewResult {
 
 const DEFAULT_CLOCK_SKEW_TOLERANCE_MS = 5 * 60 * 1000;
 
-/** 以 now（默认当前时间）为基准，任一 reviewedAt 比 now 超前超过 toleranceMs（默认 5 分钟）即 skewed=true。 */
+/**
+ * 以 now（默认当前时间）为基准检查设备时钟偏离：
+ * - 任一 reviewedAt 比 now 超前超过 toleranceMs（默认 5 分钟）即 skewed=true；
+ * - 若提供 exportedAt，且它与 now 的绝对差超过 toleranceMs（本机时钟过慢或过快）也判 skewed=true。
+ */
 export function checkClockSkew(
   reviews: readonly ReviewRecord[],
   now: string | Date = new Date(),
-  options: { toleranceMs?: number } = {},
+  options: { toleranceMs?: number; exportedAt?: string | Date } = {},
 ): ClockSkewResult {
   const nowDate = now instanceof Date ? now : new Date(now);
   if (Number.isNaN(nowDate.getTime())) {
@@ -293,15 +281,40 @@ export function checkClockSkew(
       if (skew > maxFutureSkewMs) maxFutureSkewMs = skew;
     }
   }
-  if (futureRecordCount === 0) {
+  let exportedSkewMs = 0;
+  if (options.exportedAt !== undefined) {
+    const exportedDate =
+      options.exportedAt instanceof Date ? options.exportedAt : new Date(options.exportedAt);
+    if (Number.isNaN(exportedDate.getTime())) {
+      throw new LearningStateFileError(`无效的导出时间：${String(options.exportedAt)}`);
+    }
+    const diff = exportedDate.getTime() - nowTime;
+    if (Math.abs(diff) > toleranceMs) {
+      exportedSkewMs = diff;
+    }
+  }
+  if (futureRecordCount === 0 && exportedSkewMs === 0) {
     return { skewed: false, maxFutureSkewMs: 0, futureRecordCount: 0, message: null };
   }
-  const minutes = Math.ceil(maxFutureSkewMs / 60_000);
+  const messages: string[] = [];
+  if (futureRecordCount > 0) {
+    const minutes = Math.ceil(maxFutureSkewMs / 60_000);
+    messages.push(
+      `检测到 ${futureRecordCount} 条复习记录的时间晚于本机时间（最多约 ${minutes} 分钟），设备时钟可能不准确，请先校正设备时钟。`,
+    );
+  }
+  if (exportedSkewMs !== 0) {
+    const minutes = Math.ceil(Math.abs(exportedSkewMs) / 60_000);
+    const direction = exportedSkewMs > 0 ? "晚于" : "早于";
+    messages.push(
+      `学习状态文件的导出时间${direction}本机时间约 ${minutes} 分钟（本机时钟可能过慢或过快），请先校正设备时钟。`,
+    );
+  }
   return {
     skewed: true,
     maxFutureSkewMs,
     futureRecordCount,
-    message: `检测到 ${futureRecordCount} 条复习记录的时间晚于本机时间（最多约 ${minutes} 分钟），设备时钟可能不准确，请先校正设备时钟。`,
+    message: messages.join(" "),
   };
 }
 

@@ -28,7 +28,11 @@ export function answerLabel(cue: Cue): string {
       return "注释释义 · 挖空";
     case "sentence-text":
       return "白话译文 · 挖空";
-    default:
+    case "character-error-context":
+      return "错字 · 挖空";
+    case "title-author":
+    case "previous-sentence":
+    case "translation":
       return "当前句 · 整句挖空";
   }
 }

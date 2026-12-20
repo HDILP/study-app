@@ -1,14 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  buildReviewQueue,
-  checkClockSkew,
   daysUntilExam,
   enumerateErrorUnits,
-  importContentPack,
   listWorks,
-  mergeLearningStates,
-  parseLearningState,
-  reconcileLearningState,
   recordReview,
   serializeLearningState,
   type ContentPack,
@@ -24,11 +18,14 @@ import { SequentialWalk } from "./SequentialWalk";
 import { SettingsPanel } from "./SettingsPanel";
 import { StateTransfer, type StateImportResult } from "./StateTransfer";
 import { WorksPage } from "./WorksPage";
+import { buildDueQueue, type VocabKindSelection } from "./dueQueue";
+import { preparePackImport } from "./packImport";
 import {
   formatExamCountdown,
   normalizeStudySettings,
   type ResolvedStudySettings,
-} from "./settings.ts";
+} from "./settings";
+import { importLearningStateText } from "./stateImport";
 import {
   loadContentPack,
   loadLearningState,
@@ -54,26 +51,36 @@ function downloadJson(fileName: string, content: string) {
   document.body.append(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  // 延迟回收，避免部分浏览器在下载开始前就丢失 blob URL
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 export default function App() {
   const [pack, setPack] = useState<ContentPack | null>(() => loadContentPack());
   const [state, setState] = useState<LearningState>(() => loadLearningState());
+  const stateRef = useRef(state);
   const [settings, setSettings] = useState<ResolvedStudySettings>(() => loadSettings());
   const [view, setView] = useState<View>({ kind: "due" });
   const [dueScopeUnits, setDueScopeUnits] = useState<string[]>([]);
+  const [vocabKind, setVocabKind] = useState<VocabKindSelection>("all");
+  const [showImport, setShowImport] = useState(false);
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  function commitState(nextState: LearningState) {
+    stateRef.current = nextState;
+    saveLearningState(nextState);
+    setState(nextState);
+  }
 
   const works = useMemo(() => (pack ? listWorks(pack) : []), [pack]);
   const examText = formatExamCountdown(daysUntilExam(new Date(), settings.examDate));
-  const dueStatus = useMemo(() => {
+  const dueQueue = useMemo(() => {
     if (!pack) return null;
-    const queue = buildReviewQueue(pack, state, {
-      examDate: settings.examDate,
-      dailyCap: settings.dailyCap,
-    });
-    return { backlog: queue.backlog ?? 0 };
-  }, [pack, state, settings.examDate, settings.dailyCap]);
+    return buildDueQueue(pack, state, settings, dueScopeUnits, vocabKind, new Date());
+  }, [pack, state, settings, dueScopeUnits, vocabKind]);
   const errorCount = useMemo(
     () => (pack ? enumerateErrorUnits(pack, state).length : 0),
     [pack, state],
@@ -81,15 +88,15 @@ export default function App() {
 
   function handleImport(text: string): ImportResult {
     try {
-      const nextPack = importContentPack(text);
-      const reconciled = reconcileLearningState(nextPack, state);
+      const prepared = preparePackImport(stateRef.current, text);
       saveContentPack(text);
-      if (reconciled.migrated) {
-        saveLearningState(reconciled.state);
-        setState(reconciled.state);
+      if (prepared.migrated) {
+        commitState(prepared.state);
       }
-      setPack(nextPack);
+      setPack(prepared.pack);
       setDueScopeUnits([]);
+      setVocabKind("all");
+      setShowImport(false);
       setView({ kind: "due" });
       return { ok: true };
     } catch (error) {
@@ -99,17 +106,21 @@ export default function App() {
 
   function handleRate(unitId: string, rating: Rating) {
     if (!pack) return;
-    const reviewedAt = new Date();
-    const nextState = recordReview(pack, state, unitId, rating, reviewedAt);
-    saveLearningState(nextState);
-    setState(nextState);
+    // 使用同步更新的 stateRef，避免连续操作读到闭包里的过期状态
+    const nextState = recordReview(pack, stateRef.current, unitId, rating, new Date());
+    commitState(nextState);
   }
 
   function handleToggleCharacterError(sentenceUnitId: string, charIndex: number) {
     if (!pack) return;
-    const nextState = toggleCharacterError(pack, state, sentenceUnitId, charIndex, new Date());
-    saveLearningState(nextState);
-    setState(nextState);
+    const nextState = toggleCharacterError(
+      pack,
+      stateRef.current,
+      sentenceUnitId,
+      charIndex,
+      new Date(),
+    );
+    commitState(nextState);
   }
 
   function handleSaveSettings(next: ResolvedStudySettings) {
@@ -122,7 +133,10 @@ export default function App() {
       return { ok: false, error: "请先导入内容包再导出学习状态" };
     }
     try {
-      const json = serializeLearningState(state, pack, { exportedAt: new Date(), settings });
+      const json = serializeLearningState(stateRef.current, pack, {
+        exportedAt: new Date(),
+        settings,
+      });
       downloadJson("learning-state.json", json);
       return { ok: true };
     } catch (error) {
@@ -134,29 +148,25 @@ export default function App() {
     jsonText: string,
     options: { confirmSkew?: boolean } = {},
   ): StateImportResult {
-    try {
-      const parsed = parseLearningState(jsonText);
-      const skew = checkClockSkew(parsed.state.reviews, new Date());
-      if (skew.skewed && !options.confirmSkew) {
-        return {
-          ok: false,
-          needsConfirmation: true,
-          warning:
-            skew.message ??
-            "导入文件中的复习记录时间明显晚于本机时间，设备时钟可能不准确，请先校正时钟。",
-        };
+    const outcome = importLearningStateText(
+      pack,
+      stateRef.current,
+      jsonText,
+      new Date(),
+      options,
+    );
+    if (!outcome.ok) {
+      if ("needsConfirmation" in outcome) {
+        return { ok: false, needsConfirmation: true, warning: outcome.warning };
       }
-      const merged = mergeLearningStates(state, parsed.state);
-      saveLearningState(merged);
-      setState(merged);
-      saveImportedSettings(parsed.settings);
-      setSettings(loadSettings());
-      return skew.skewed
-        ? { ok: true, warning: "已按你的确认导入，请检查设备时钟是否准确。" }
-        : { ok: true };
-    } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : "导入学习状态失败" };
+      return { ok: false, error: outcome.error };
     }
+    commitState(outcome.state);
+    saveImportedSettings(outcome.settings);
+    setSettings(loadSettings());
+    return outcome.warning !== undefined
+      ? { ok: true, warning: outcome.warning }
+      : { ok: true };
   }
 
   return (
@@ -172,10 +182,20 @@ export default function App() {
         </div>
         <div className="header-actions">
           {examText && <span className="review-count">{examText}</span>}
-          {pack && dueStatus && (
-            <span className="review-count">当前积压 {dueStatus.backlog}</span>
+          {pack && dueQueue && (
+            <span className="review-count">当前积压 {dueQueue.backlog ?? 0}</span>
           )}
           {pack && <span className="review-count">复习记录 {state.reviews.length} 条</span>}
+          {pack && (
+            <button
+              type="button"
+              className="button secondary small"
+              aria-expanded={showImport}
+              onClick={() => setShowImport((open) => !open)}
+            >
+              {showImport ? "收起内容包导入" : "导入 / 更新内容包"}
+            </button>
+          )}
           <StateTransfer
             canExport={pack !== null}
             onExport={handleStateExport}
@@ -186,7 +206,7 @@ export default function App() {
 
       <SettingsPanel settings={settings} onSave={handleSaveSettings} />
 
-      {pack && (
+      {pack && !showImport && (
         <nav className="view-nav" aria-label="视图">
           <button
             type="button"
@@ -213,20 +233,28 @@ export default function App() {
       )}
 
       <main className="app-main">
-        {!pack ? (
-          <ImportPanel onImport={handleImport} />
+        {!pack || showImport ? (
+          <ImportPanel
+            onImport={handleImport}
+            onCancel={pack ? () => setShowImport(false) : undefined}
+          />
         ) : view.kind === "due" ? (
           <>
-            <DueReview
-              pack={pack}
-              state={state}
-              settings={settings}
-              selectedUnits={dueScopeUnits}
-              onSelectedUnitsChange={setDueScopeUnits}
-              onRate={handleRate}
-              onToggleCharacterError={handleToggleCharacterError}
-              onOpenWorks={() => setView({ kind: "works" })}
-            />
+            {dueQueue && (
+              <DueReview
+                pack={pack}
+                state={state}
+                settings={settings}
+                queue={dueQueue}
+                selectedUnits={dueScopeUnits}
+                onSelectedUnitsChange={setDueScopeUnits}
+                vocabKind={vocabKind}
+                onVocabKindChange={setVocabKind}
+                onRate={handleRate}
+                onToggleCharacterError={handleToggleCharacterError}
+                onOpenWorks={() => setView({ kind: "works" })}
+              />
+            )}
             {state.reviews.length > 0 && <ReviewLog reviews={state.reviews} />}
           </>
         ) : view.kind === "works" ? (
@@ -245,6 +273,7 @@ export default function App() {
             state={state}
             workId={view.workId}
             errorMarkingEnabled={settings.errorMarkingEnabled}
+            examDate={settings.examDate}
             onRate={handleRate}
             onToggleCharacterError={handleToggleCharacterError}
             onExit={() => setView({ kind: "works" })}

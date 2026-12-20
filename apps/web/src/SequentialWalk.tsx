@@ -5,17 +5,17 @@ import {
   type LearningState,
   type Rating,
 } from "@study-app/core";
-import { MarkableAnswer } from "./MarkableAnswer";
-import { maskEnglishAnswer, maskSentence } from "./cloze";
-import { sentenceUnitIdForItem } from "./characterErrors";
-import { CueBody, answerLabel, cueLabel } from "./CueView";
-import { RATING_LABEL } from "./labels";
+import { answerLabel } from "./CueView";
+import { ReviewStage } from "./ReviewStage";
+import { nextReviewLabel } from "./nextReview";
+import { resolveWalkView, type WalkAnswered } from "./walkView";
 
 interface SequentialWalkProps {
   pack: ContentPack;
   state: LearningState;
   workId: string;
   errorMarkingEnabled: boolean;
+  examDate?: string | null;
   onRate: (unitId: string, rating: Rating) => void;
   onToggleCharacterError: (sentenceUnitId: string, charIndex: number) => void;
   onExit: () => void;
@@ -26,6 +26,7 @@ export function SequentialWalk({
   state,
   workId,
   errorMarkingEnabled,
+  examDate = null,
   onRate,
   onToggleCharacterError,
   onExit,
@@ -35,7 +36,8 @@ export function SequentialWalk({
     [pack, state, workId],
   );
   const [index, setIndex] = useState(0);
-  const [rating, setRating] = useState<Rating | null>(null);
+  // 评分时快照当前展示的条目与提示，答案揭示期间不因 state 更新导致提示翻转
+  const [answered, setAnswered] = useState<WalkAnswered | null>(null);
 
   const total = queue.items.length;
   if (total === 0) {
@@ -48,23 +50,22 @@ export function SequentialWalk({
       </section>
     );
   }
-  const item = queue.items[Math.min(index, total - 1)]!;
+  const { shownIndex, item, rating } = resolveWalkView(queue.items, index, answered);
   const cue = item.cue;
-  const shownRating = rating === null ? null : RATING_LABEL[rating];
-  const revealed = shownRating !== null;
-  const isLast = index + 1 >= total;
-  const sentenceUnitId = sentenceUnitIdForItem(pack, item.unitId);
-  const canMarkErrors = rating === "wrong" && errorMarkingEnabled && sentenceUnitId !== null;
+  const revealed = rating !== null;
+  const isLast = answered ? answered.index + 1 >= total : shownIndex + 1 >= total;
   const clozeLabel = revealed
     ? "答案"
     : cue.kind === "meaning" && queue.work?.kind === "phrase-list"
       ? "当前短语 · 挖空"
       : answerLabel(cue);
+  const nextReviewText =
+    revealed ? nextReviewLabel(pack, state, item.unitId, examDate) : null;
 
   function chooseRating(value: Rating) {
     if (revealed) return;
     onRate(item.unitId, value);
-    setRating(value);
+    setAnswered({ item, index: shownIndex, rating: value });
   }
 
   function goNext() {
@@ -72,8 +73,8 @@ export function SequentialWalk({
       onExit();
       return;
     }
-    setIndex(index + 1);
-    setRating(null);
+    setIndex(shownIndex + 1);
+    setAnswered(null);
   }
 
   return (
@@ -89,61 +90,23 @@ export function SequentialWalk({
           {queue.work.author && <p className="work-author">{queue.work.author}</p>}
         </div>
         <span className="step-counter" aria-label="单元位置">
-          第 {index + 1} 个 / 共 {total} 个
+          第 {shownIndex + 1} 个 / 共 {total} 个
         </span>
       </header>
 
-      <section className="cue-card" aria-label="提示">
-        <p className="label">{cueLabel(cue)}</p>
-        <CueBody cue={cue} />
-      </section>
-
-      <section className={`cloze-card${revealed ? " revealed" : ""}`} aria-label="当前内容">
-        <p className="label">{clozeLabel}</p>
-        {revealed ? (
-          canMarkErrors && sentenceUnitId ? (
-            <MarkableAnswer
-              text={item.answer}
-              sentenceUnitId={sentenceUnitId}
-              state={state}
-              onToggleCharacterError={onToggleCharacterError}
-            />
-          ) : (
-            <p className="answer-text">{item.answer}</p>
-          )
-        ) : (
-          <p className="cloze-text" aria-label="答案挖空">
-            {cue.kind === "meaning" ? maskEnglishAnswer(item.answer) : maskSentence(item.answer)}
-          </p>
-        )}
-      </section>
-
-      {shownRating === null ? (
-        <div className="rating-row" role="group" aria-label="评分">
-          <button type="button" className="button rating remember" onClick={() => chooseRating("remember")}>
-            记得
-          </button>
-          <button type="button" className="button rating forgot" onClick={() => chooseRating("forgot")}>
-            不记得
-          </button>
-          <button type="button" className="button rating wrong" onClick={() => chooseRating("wrong")}>
-            答错
-          </button>
-        </div>
-      ) : (
-        <div className="after-rating">
-          <p className="recorded" role="status">
-            已记录：{shownRating}
-          </p>
-          <button type="button" className="button primary" onClick={goNext}>
-            {isLast ? "完成本篇" : "下一个"}
-          </button>
-        </div>
-      )}
-
-      <p className="walk-hint">
-        {revealed ? "核对答案后继续。" : "在脑中回忆，再选择你的评分。"}
-      </p>
+      <ReviewStage
+        pack={pack}
+        state={state}
+        item={item}
+        rating={rating}
+        clozeLabel={clozeLabel}
+        errorMarkingEnabled={errorMarkingEnabled}
+        nextReviewText={nextReviewText}
+        nextButtonLabel={isLast ? "完成本篇" : "下一个"}
+        onChooseRating={chooseRating}
+        onToggleCharacterError={onToggleCharacterError}
+        onNext={goNext}
+      />
     </section>
   );
 }

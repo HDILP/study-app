@@ -20,8 +20,8 @@ export function MarkableAnswer({
   ).length;
 
   return (
-    <div className="markable-answer">
-      <p className="answer-text markable-text" aria-label="答案，可点击标记错字">
+    <div className="markable-answer" role="group" aria-label="答案，可点击标记错字">
+      <p className="answer-text markable-text">
         {characters.map((char, charIndex) => {
           const marked = isCharacterMarked(state, sentenceUnitId, charIndex);
           return (

@@ -55,9 +55,47 @@ public final class ExportRoundTripTest {
                 TestSupport.assertEquals("chinese/bx1/u1/shu-dao-nan/s1", translation.sentenceUnitId, "翻译所属句子");
                 ResolvedUnit word = units.get(6);
                 TestSupport.assertEquals("english/yybx1/u1/w001", word.unitId, "英语单词 id 无作品层");
-                TestSupport.assertEquals("abandon", word.prompt, "单词提示");
-                TestSupport.assertEquals("放弃；抛弃", word.answer, "单词答案");
+                TestSupport.assertEquals("放弃；抛弃", word.prompt, "单词提示是中文释义");
+                TestSupport.assertEquals("abandon", word.answer, "单词答案是英文词条");
                 TestSupport.assertEquals("word", word.kind, "单词类型");
+            }
+        });
+
+        failures += TestSupport.run("内容包保留 prompt 字段并拒绝保留后缀 .t 注释或空 prompt", new TestSupport.Case() {
+            public void run() {
+                String valid = "{" +
+                    "\"schema\":\"study-app/pack@1\",\"id\":\"p\",\"name\":\"P\",\"version\":\"1\",\"license\":\"CC0-1.0\"," +
+                    "\"books\":{\"bx1\":{\"subject\":\"chinese\",\"name\":\"书\"}}," +
+                    "\"units\":{\"bx1/u1\":{\"name\":\"一\"}}," +
+                    "\"works\":[{\"id\":\"w\",\"subject\":\"chinese\",\"book\":\"bx1\",\"unit\":\"u1\"," +
+                    "\"title\":\"题\",\"author\":\"李白\",\"kind\":\"poem\"," +
+                    "\"sentences\":[{\"anchor\":\"s1\",\"text\":\"床前明月光\",\"prompt\":\"月下思乡\"}]}]}";
+                ContentPack pack = ContentPack.parse(valid);
+                String exported = ContentPack.serialize(pack);
+                TestSupport.assertTrue(exported.indexOf("\"prompt\"") >= 0, "导出保留 prompt 字段");
+                ContentPack again = ContentPack.parse(exported);
+                TestSupport.assertEquals("月下思乡", again.works.get(0).sentences.get(0).prompt, "重新解析保留 prompt");
+
+                String conflict = valid.replace(
+                    "\"prompt\":\"月下思乡\"",
+                    "\"annotations\":[{\"anchor\":\"s1.t\",\"term\":\"月\",\"text\":\"月亮\"}]");
+                final RuntimeException[] caught = new RuntimeException[1];
+                try {
+                    ContentPack.parse(conflict);
+                } catch (RuntimeException error) {
+                    caught[0] = error;
+                }
+                TestSupport.assertTrue(caught[0] != null, "注释锚点 s1.t 与翻译单元冲突被拒绝");
+                TestSupport.assertTrue(caught[0].getMessage().indexOf("翻译单元") >= 0, "给出中文冲突原因");
+
+                String blankPrompt = valid.replace("\"prompt\":\"月下思乡\"", "\"prompt\":\"  \"");
+                final RuntimeException[] caught2 = new RuntimeException[1];
+                try {
+                    ContentPack.parse(blankPrompt);
+                } catch (RuntimeException error) {
+                    caught2[0] = error;
+                }
+                TestSupport.assertTrue(caught2[0] != null, "空 prompt 被拒绝");
             }
         });
 

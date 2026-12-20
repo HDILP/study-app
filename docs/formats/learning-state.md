@@ -80,6 +80,13 @@
 
 导出与解析都会把时间规范化为 UTC 的 ISO 8601 字符串（`YYYY-MM-DDTHH:mm:ss.sssZ`）。例如 `2026-12-20T11:00:00+08:00` 规范化为 `2026-12-20T03:00:00.000Z`。
 
+导入方应检查设备时钟偏差，避免把不同时钟的记录静默合并：
+
+- 任一条 `reviewedAt` 比导入方当前时间超前超过容差（参考实现默认 5 分钟）；
+- 提供了 `exportedAt` 且它与导入方当前时间的绝对差超过容差（同时覆盖本机时钟过慢与过快）。
+
+任一情况都应视为时钟偏离，给出包含方向与大致分钟数的中文提示，并在合并前请使用者校正时钟或确认。参考实现为 `checkClockSkew(reviews, now, { toleranceMs, exportedAt })`，返回 `{ skewed, maxFutureSkewMs, futureRecordCount, message }`。
+
 ## 示例
 
 ```json

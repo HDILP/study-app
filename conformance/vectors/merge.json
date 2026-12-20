@@ -1,7 +1,7 @@
 {
   "schema": "study-app/conformance@1",
   "suite": "merge",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "cases": [
     {
       "id": "merge/sorts-by-unit-and-time",

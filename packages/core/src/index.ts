@@ -1,7 +1,6 @@
 export { AuthoringPackError, convertAuthoringPack } from "./authoring.ts";
 export {
   ContentPackError,
-  findUnit,
   findWork,
   importContentPack,
   isVocabularyWork,
@@ -11,6 +10,8 @@ export {
   summarizeWork,
   unitIdFor,
 } from "./contentPack.ts";
+export { isValidExamDate, normalizeExamDate, parseExamDateParts } from "./examDate.ts";
+export type { ExamDateParts } from "./examDate.ts";
 export {
   ReviewError,
   createEmptyState,

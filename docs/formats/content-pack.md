@@ -55,7 +55,7 @@
 | `unit` | 是 | 单元代号；`<book>/<unit>` 必须在 `units` 中存在。 |
 | `title` | 是 | 作品标题，非空字符串。 |
 | `author` | 是 | 作者（英语词表作品用教材显示名），非空字符串。 |
-| `kind` | 是 | 中文作品为 `poem` 或 `prose`；英语词表作品为 `word-list` 或 `phrase-list`。中文作品省略时默认 `poem`。 |
+| `kind` | 中文可省 / 英语必填 | 中文作品为 `poem` 或 `prose`，省略或为空字符串时默认 `poem`；英语词表作品必须为 `word-list` 或 `phrase-list`。 |
 | `sentences` | 是/可省 | 中文作品必须是非空数组；英语词表作品可省略或为 `[]`。 |
 | `vocabulary` | 英语必填 | 仅英语词表作品，非空数组。 |
 
@@ -76,8 +76,9 @@
 
 - `anchor`：句子锚点，只含小写字母和数字，作品内唯一。
 - `text`：句子原文，非空字符串。
-- `annotations`：可选数组。每项包含非空 `anchor`、`term`（被注释字词）、`text`（释义）。注释锚点形如 `<句子锚点>.<注释代号>`（如 `s1.a1`），只含小写字母和数字及一个点；**前缀必须与所在句子的锚点一致**，且注释锚点在作品内唯一。
+- `annotations`：可选数组。每项包含非空 `anchor`、`term`（被注释字词）、`text`（释义）。注释锚点形如 `<句子锚点>.<注释代号>`（如 `s1.a1`），只含小写字母和数字及一个点；**前缀必须与所在句子的锚点一致**，且注释锚点在作品内唯一。注释锚点不能是 `<句子锚点>.t`（例如 `s1.t`）：`.t` 是翻译单元的保留后缀，与翻译单元 id 冲突，导入时会拒绝并给出中文原因。
 - `translation`：可选白话译文，若出现必须是非空字符串。
+- `prompt`：可选保留字段（情境默写式提示，当前只预留、不参与复习展示），若出现必须是非空字符串。
 
 #### 英语词表作品
 
@@ -127,7 +128,8 @@
 - `unitIdFor(work, anchor)`：按上表生成单元 id；英语自动省略作品层。
 - `resolveUnit(pack, unitId)`：解析为 `ResolvedUnit`（`kind` 为 `sentence` / `annotation` / `translation` / `word` / `phrase`）；翻译单元的 `anchor` 是 `<句子锚点>.t`。不存在返回 `undefined`。
 - `listUnits(pack)`：确定性顺序——按 `works` 顺序；中文每句依次输出句子、该句的注释（声明顺序）、翻译（若有）；英语按 `vocabulary` 顺序输出单词/短语。
-- `listWorks(pack)` / `summarizeWork(pack, work)`：`WorkSummary` 包含 `id, title, author, subject, book, unit, bookName, unitName, kind, sentences`，英语词表作品还有 `vocabulary`。
+- `listWorks(pack)` / `summarizeWork(pack, work)`：`WorkSummary` 包含 `id, title, author, subject, book, unit, bookName, unitName, kind, sentences, annotationCount, translationCount`，英语词表作品还有 `vocabulary`。`annotationCount` 是作品注释总数，`translationCount` 是带译文的句子数。
+- `isVocabularyWork(work)`：判断作品是否为英语词表（`word-list` / `phrase-list`）。
 
 ### 1.4 完整示例
 
@@ -191,6 +193,17 @@
 ```
 
 最小旧格式内容包（没有 `annotations`、`translation`、`vocabulary`、`migrations`）仍然可以导入，`migrations` 按 `[]` 处理。
+
+### 1.5 到期队列与每日上限
+
+`buildReviewQueue(pack, state, { dailyCap, scope, examDate, now })` 的到期模式语义：
+
+- **每日上限按 UTC 日计算**：统计 `scope` 范围内、`reviewedAt` 落在 `now` 的 UTC 日期（`YYYY-MM-DD`）的复习记录，按不同 `unitId` 去重计数；剩余额度 = `max(0, dailyCap - 今日已复习的不同单元数)`。
+- 今日已复习过的单元不再进入队列，避免同日学习步让同一单元无限补位；返回条目按剩余额度截取。
+- `backlog` 是范围内已复习且已到期的单元数（含今日已复习的到期单元，不含新单元）；`pausedNew` 在 `backlog > dailyCap` 时为 `true`，此时只排到期旧单元、暂停引入新单元。
+- `dailyCap` 缺省为 100，向下取整且不小于 0；UTC 次日额度自然恢复。
+- 调度用 FSRS 重放每条复习记录：`remember` 映射 `Good`，`forgot` 与 `wrong` 映射 `Again`。未设 `examDate` 时目标留存率为 0.9；设了考试日期且距考试 0..30 天时线性上调到 0.97，考试结束后回落到 0.9。
+- 逐篇推进模式（`{ workId }`）按作品单元顺序返回全部单元，不受每日上限截断。
 
 ## 2. 迁移表与学习状态对齐
 

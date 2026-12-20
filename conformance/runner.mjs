@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 
 export const CONFORMANCE_SCHEMA = "study-app/conformance@1";
-export const CONFORMANCE_VERSION = "1.0.0";
+export const CONFORMANCE_VERSION = "1.1.0";
 
 export const REQUIRED_ADAPTER_EXPORTS = Object.freeze([
   "importContentPack",
@@ -203,12 +203,13 @@ const handlers = {
     };
   },
   "clock-skew": (adapter, input) => {
+    const options = {};
+    if (input.toleranceMs !== undefined) options.toleranceMs = input.toleranceMs;
+    if (input.exportedAt !== undefined) options.exportedAt = input.exportedAt;
     const result =
-      input.toleranceMs === undefined
+      Object.keys(options).length === 0
         ? adapter.checkClockSkew(input.reviews, input.now)
-        : adapter.checkClockSkew(input.reviews, input.now, {
-            toleranceMs: input.toleranceMs,
-          });
+        : adapter.checkClockSkew(input.reviews, input.now, options);
     let message = "invalid";
     if (result.message === null) {
       message = "null";

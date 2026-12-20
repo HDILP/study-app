@@ -650,6 +650,37 @@ summary:focus-visible {
   margin-bottom: 6px;
 }
 
+.scope-book-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.scope-book-toggle.selected {
+  border-color: rgba(168, 63, 47, 0.45);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.scope-book-toggle input {
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+.scope-book-toggle:focus-within {
+  outline: 3px solid rgba(168, 63, 47, 0.35);
+  outline-offset: 2px;
+}
+
 .scope-unit-list {
   display: flex;
   flex-wrap: wrap;
@@ -861,10 +892,20 @@ summary:focus-visible {
   flex-wrap: wrap;
 }
 
+.after-rating-info {
+  display: grid;
+  gap: 4px;
+}
+
 .recorded {
   color: var(--green);
   font-size: 0.9rem;
   font-weight: 600;
+}
+
+.next-review {
+  color: var(--ink-soft);
+  font-size: 0.86rem;
 }
 
 .walk-hint {

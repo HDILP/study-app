@@ -1,4 +1,4 @@
-import { listUnits, resolveUnit, unitIdFor } from "./contentPack.ts";
+import { isVocabularyWork, listUnits, resolveUnit, unitIdFor } from "./contentPack.ts";
 import type {
   CharacterError,
   ContentPack,
@@ -28,15 +28,10 @@ export function characterErrorUnitId(sentenceUnitId: string, charIndex: number):
   return `${sentenceUnitId}.e${charIndex}`;
 }
 
-/** 确定性顺序：works 顺序；中文每句后依次 sentence、其 annotations（声明顺序）、translation；英语按 vocabulary 顺序。 */
-export function enumeratePackUnits(pack: ContentPack): PackUnit[] {
-  return listUnits(pack);
-}
-
 /** state.characterErrors 派生的错字单元；只保留句子仍在 pack 中的，按派生 unitId 去重。 */
 export function enumerateErrorUnits(pack: ContentPack, state: LearningState): ErrorUnit[] {
   const sentenceUnits = new Map<string, Extract<PackUnit, { kind: "sentence" }>>();
-  for (const unit of enumeratePackUnits(pack)) {
+  for (const unit of listUnits(pack)) {
     if (unit.kind === "sentence") sentenceUnits.set(unit.unitId, unit);
   }
   const seen = new Set<string>();
@@ -60,7 +55,7 @@ export function enumerateErrorUnits(pack: ContentPack, state: LearningState): Er
 }
 
 export function enumerateCatalogUnits(pack: ContentPack, state: LearningState): CatalogUnit[] {
-  return [...enumeratePackUnits(pack), ...enumerateErrorUnits(pack, state)];
+  return [...listUnits(pack), ...enumerateErrorUnits(pack, state)];
 }
 
 export function findCatalogUnit(
@@ -71,10 +66,6 @@ export function findCatalogUnit(
   const packUnit = resolveUnit(pack, unitId);
   if (packUnit) return packUnit;
   return enumerateErrorUnits(pack, state).find((unit) => unit.unitId === unitId);
-}
-
-export function unitKind(unit: CatalogUnit): UnitKind {
-  return unit.kind;
 }
 
 export function dueItemFor(unit: CatalogUnit): ReviewItem {
@@ -138,7 +129,7 @@ export function sequentialItemsForWork(
     reviewCounts.set(record.unitId, (reviewCounts.get(record.unitId) ?? 0) + 1);
   }
 
-  if (work.kind === "word-list" || work.kind === "phrase-list") {
+  if (isVocabularyWork(work)) {
     for (const entry of work.vocabulary ?? []) {
       const cue: Cue = { kind: "meaning", meaning: entry.meaning };
       items.push({

@@ -1,4 +1,5 @@
 import { createEmptyCard, fsrs, generatorParameters, Rating as FsrsRating } from "ts-fsrs";
+import { normalizeExamDate, parseExamDateParts } from "./examDate.ts";
 import { findCatalogUnit, enumerateCatalogUnits } from "./units.ts";
 import type {
   ContentPack,
@@ -15,6 +16,8 @@ const EXAM_DESIRED_RETENTION = 0.97;
 const EXAM_INTENSITY_DAYS = 30;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
+type Scheduler = ReturnType<typeof fsrs>;
+
 function toDate(value: string | Date, field = "时间"): Date {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) {
@@ -25,27 +28,13 @@ function toDate(value: string | Date, field = "时间"): Date {
 
 /** 距考试天数：examDate 按 UTC 零点解析，Math.ceil((exam - now)/天)；未设置返回 null；考完为负。 */
 export function daysUntilExam(now: string | Date, examDate?: string | null): number | null {
-  if (examDate === undefined || examDate === null || examDate.trim() === "") {
-    return null;
-  }
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(examDate);
-  if (!match) {
-    throw new Error(`无效的考试日期：${examDate}`);
-  }
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const examUtc = Date.UTC(year, month - 1, day);
-  const examDateObject = new Date(examUtc);
-  if (
-    examDateObject.getUTCFullYear() !== year ||
-    examDateObject.getUTCMonth() !== month - 1 ||
-    examDateObject.getUTCDate() !== day
-  ) {
-    throw new Error(`无效的考试日期：${examDate}`);
-  }
+  const normalized = normalizeExamDate(examDate);
+  if (normalized === null) return null;
+  const parts = parseExamDateParts(normalized)!;
+  const examUtc = Date.UTC(parts.year, parts.month - 1, parts.day);
   const nowDate = toDate(now);
   const days = Math.ceil((examUtc - nowDate.getTime()) / MS_PER_DAY);
+  // 归一化 -0，保证返回 +0
   return days === 0 ? 0 : days;
 }
 
@@ -80,6 +69,10 @@ interface TimedReview {
   readonly index: number;
 }
 
+function compareTimedReviews(a: TimedReview, b: TimedReview): number {
+  return a.time - b.time || a.index - b.index;
+}
+
 /** 按 reviewedAt 升序（稳定）排列该单元的复习记录。 */
 function sortedReviewsFor(state: LearningState, unitId: string): TimedReview[] {
   const reviews: TimedReview[] = [];
@@ -88,27 +81,40 @@ function sortedReviewsFor(state: LearningState, unitId: string): TimedReview[] {
     const time = toDate(record.reviewedAt, "复习时间").getTime();
     reviews.push({ record, time, index });
   });
-  reviews.sort((a, b) => a.time - b.time || a.index - b.index);
+  reviews.sort(compareTimedReviews);
   return reviews;
 }
 
-function desiredRetentionFromOptions(options: ScheduleOptions): number {
-  const now = options.now ?? new Date();
-  return desiredRetentionFor(now, options.examDate);
+/** 一次性按 unitId 预分组全部复习记录，避免每个单元都扫描全量记录。 */
+function groupReviewsByUnit(state: LearningState): Map<string, TimedReview[]> {
+  const grouped = new Map<string, TimedReview[]>();
+  state.reviews.forEach((record, index) => {
+    const time = toDate(record.reviewedAt, "复习时间").getTime();
+    const item: TimedReview = { record, time, index };
+    const list = grouped.get(record.unitId);
+    if (list) {
+      list.push(item);
+    } else {
+      grouped.set(record.unitId, [item]);
+    }
+  });
+  for (const list of grouped.values()) {
+    list.sort(compareTimedReviews);
+  }
+  return grouped;
 }
 
-export function getUnitSchedule(
-  pack: ContentPack,
-  state: LearningState,
+function createScheduler(now: Date, examDate?: string | null): Scheduler {
+  return fsrs(generatorParameters({ request_retention: desiredRetentionFor(now, examDate) }));
+}
+
+function scheduleFromReviews(
   unitId: string,
-  options: ScheduleOptions = {},
-): UnitSchedule | undefined {
-  if (!findCatalogUnit(pack, state, unitId)) {
-    return undefined;
-  }
-  const now = toDate(options.now ?? new Date());
-  const reviews = sortedReviewsFor(state, unitId);
-  if (reviews.length === 0) {
+  reviews: readonly TimedReview[] | undefined,
+  now: Date,
+  scheduler: Scheduler,
+): UnitSchedule {
+  if (reviews === undefined || reviews.length === 0) {
     return {
       unitId,
       dueAt: now.toISOString(),
@@ -117,13 +123,7 @@ export function getUnitSchedule(
       isNew: true,
     };
   }
-
-  const parameters = generatorParameters({
-    request_retention: desiredRetentionFromOptions(options),
-  });
-  const scheduler = fsrs(parameters);
-  const first = reviews[0]!;
-  let card = createEmptyCard(new Date(first.time));
+  let card = createEmptyCard(new Date(reviews[0]!.time));
   for (const review of reviews) {
     card = scheduler.next(card, new Date(review.time), gradeForRating(review.record.rating)).card;
   }
@@ -137,15 +137,50 @@ export function getUnitSchedule(
   };
 }
 
+export function getUnitSchedule(
+  pack: ContentPack,
+  state: LearningState,
+  unitId: string,
+  options: ScheduleOptions = {},
+): UnitSchedule | undefined {
+  if (!findCatalogUnit(pack, state, unitId)) {
+    return undefined;
+  }
+  const now = toDate(options.now ?? new Date());
+  return scheduleFromReviews(
+    unitId,
+    sortedReviewsFor(state, unitId),
+    now,
+    createScheduler(now, options.examDate),
+  );
+}
+
+/** 为给定单元一次性重放调度：共享 FSRS 实例、预分组复习记录；按 unitId 返回映射。 */
+export function scheduleCatalogUnits(
+  units: readonly { readonly unitId: string }[],
+  state: LearningState,
+  options: ScheduleOptions = {},
+): Map<string, UnitSchedule> {
+  const now = toDate(options.now ?? new Date());
+  const scheduler = createScheduler(now, options.examDate);
+  const reviewsByUnit = groupReviewsByUnit(state);
+  const schedules = new Map<string, UnitSchedule>();
+  for (const unit of units) {
+    if (schedules.has(unit.unitId)) continue;
+    schedules.set(
+      unit.unitId,
+      scheduleFromReviews(unit.unitId, reviewsByUnit.get(unit.unitId), now, scheduler),
+    );
+  }
+  return schedules;
+}
+
 export function listSchedules(
   pack: ContentPack,
   state: LearningState,
   options: ScheduleOptions = {},
 ): UnitSchedule[] {
-  const schedules: UnitSchedule[] = [];
-  for (const unit of enumerateCatalogUnits(pack, state)) {
-    const schedule = getUnitSchedule(pack, state, unit.unitId, options);
-    if (schedule) schedules.push(schedule);
-  }
-  return schedules;
+  const units = enumerateCatalogUnits(pack, state);
+  const schedules = scheduleCatalogUnits(units, state, options);
+  return units.map((unit) => schedules.get(unit.unitId)!);
 }

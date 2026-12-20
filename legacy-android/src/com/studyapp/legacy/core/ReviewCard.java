@@ -24,25 +24,25 @@ public final class ReviewCard {
         String prompt = unit.prompt == null ? "" : unit.prompt;
         String answer = unit.answer == null ? "" : unit.answer;
         String hint = unit.hint == null ? "" : unit.hint;
-        String masked = Cloze.mask(answer);
 
         if ("sentence".equals(kind)) {
             // 句子单元的 prompt 就是答案本身；提示只能用上一句或标题作者（存在 hint）。
-            return new ReviewCard(unit, "提示", hint, "原句", answer, masked);
+            return new ReviewCard(unit, "提示", hint, "原句", answer, Cloze.mask(answer));
         }
         if ("annotation".equals(kind)) {
             String cue = hint.length() == 0 ? prompt : prompt + "\n" + hint;
-            return new ReviewCard(unit, "注释提示", cue, "释义", answer, masked);
+            return new ReviewCard(unit, "注释提示", cue, "释义", answer, Cloze.mask(answer));
         }
         if ("translation".equals(kind)) {
             String cue = hint.length() == 0 ? prompt : hint;
-            return new ReviewCard(unit, "原句", cue, "白话译文", answer, masked);
+            return new ReviewCard(unit, "原句", cue, "白话译文", answer, Cloze.mask(answer));
         }
         if ("word".equals(kind) || "phrase".equals(kind)) {
+            // 提示中文释义（可附音标/词性），回忆英文词条；英文答案用半角下划线整词挖空。
             String label = "word".equals(kind) ? "单词" : "短语";
             String cue = hint.length() == 0 ? prompt : prompt + "\n" + hint;
-            return new ReviewCard(unit, label, cue, "释义", answer, masked);
+            return new ReviewCard(unit, label, cue, label, answer, Cloze.maskEnglish(answer));
         }
-        return new ReviewCard(unit, "提示", prompt, "答案", answer, masked);
+        return new ReviewCard(unit, "提示", prompt, "答案", answer, Cloze.mask(answer));
     }
 }

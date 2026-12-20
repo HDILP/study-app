@@ -289,6 +289,14 @@ source: 公版
       "[s1] 重复译文。",
     );
     expect(() => convert(duplicateTranslation)).toThrow(AuthoringPackError);
+
+    const reservedTranslationAnchor = baseFiles();
+    reservedTranslationAnchor["chinese/蜀道难.md"] = markdown.replace(
+      "[s1.a1] 噫吁嚱：惊叹声。",
+      "[s1.t] 噫吁嚱：惊叹声。",
+    );
+    expect(() => convert(reservedTranslationAnchor)).toThrow(AuthoringPackError);
+    expect(() => convert(reservedTranslationAnchor)).toThrow(/冲突/);
   });
 
   it("拒绝不符合 CSV 规范的创作文件与重复 id", () => {

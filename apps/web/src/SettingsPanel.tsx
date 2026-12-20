@@ -3,7 +3,7 @@ import {
   isValidExamDate,
   normalizeStudySettings,
   type ResolvedStudySettings,
-} from "./settings.ts";
+} from "./settings";
 
 interface SettingsPanelProps {
   settings: ResolvedStudySettings;

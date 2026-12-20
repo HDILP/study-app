@@ -67,6 +67,8 @@ export interface Sentence {
   readonly annotations?: readonly Annotation[];
   /** 可选白话译文 */
   readonly translation?: string;
+  /** 可选保留字段：情境默写式提示（预留不实现） */
+  readonly prompt?: string;
 }
 
 export interface VocabularyEntry {
@@ -123,6 +125,10 @@ export interface WorkSummary {
   readonly unitName: string;
   readonly kind: string;
   readonly sentences: readonly string[];
+  /** 注释总数（仅中文作品） */
+  readonly annotationCount: number;
+  /** 带译文的句子数（仅中文作品） */
+  readonly translationCount: number;
   readonly vocabulary?: readonly VocabularyEntry[];
 }
 

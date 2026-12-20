@@ -118,6 +118,11 @@ function parseAnnotations(
         `${annotationWhere} 的注释锚点 ${anchor} 前缀与所在句子锚点 ${sentenceAnchor} 不一致`,
       );
     }
+    if (anchor === `${sentenceAnchor}.t`) {
+      throw new ContentPackError(
+        `${annotationWhere} 的注释锚点 ${anchor} 与翻译单元 id 冲突：注释锚点后缀不能为保留的 t`,
+      );
+    }
     if (seenAnchors.has(anchor)) {
       throw new ContentPackError(`作品内注释锚点重复：${anchor}`);
     }
@@ -157,12 +162,17 @@ function parseChineseSentences(raw: unknown, where: string): Sentence[] {
     if (item.translation !== undefined) {
       translation = requireString(item, "translation", sentenceWhere);
     }
+    let prompt: string | undefined;
+    if (item.prompt !== undefined) {
+      prompt = requireString(item, "prompt", sentenceWhere);
+    }
 
     const sentence: Sentence = {
       anchor,
       text,
       ...(annotations !== undefined ? { annotations } : {}),
       ...(translation !== undefined ? { translation } : {}),
+      ...(prompt !== undefined ? { prompt } : {}),
     };
     sentences.push(sentence);
   });
@@ -370,7 +380,7 @@ export function importContentPack(jsonText: string): ContentPack {
   return parseContentPack(parsed);
 }
 
-export function isVocabularyWork(work: Work): boolean {
+export function isVocabularyWork(work: { readonly kind: string }): boolean {
   return work.kind === "word-list" || work.kind === "phrase-list";
 }
 
@@ -420,17 +430,6 @@ export function resolveUnit(pack: ContentPack, unitId: string): ResolvedUnit | u
         }
       }
     }
-  }
-  return undefined;
-}
-
-export function findUnit(
-  pack: ContentPack,
-  unitId: string,
-): { work: Work; sentence: Sentence } | undefined {
-  const unit = resolveUnit(pack, unitId);
-  if (unit && unit.kind === "sentence") {
-    return { work: unit.work, sentence: unit.sentence };
   }
   return undefined;
 }
@@ -485,6 +484,12 @@ export function listUnits(pack: ContentPack): ResolvedUnit[] {
 }
 
 export function summarizeWork(pack: ContentPack, work: Work): WorkSummary {
+  let annotationCount = 0;
+  let translationCount = 0;
+  for (const sentence of work.sentences) {
+    annotationCount += sentence.annotations?.length ?? 0;
+    if (sentence.translation !== undefined) translationCount += 1;
+  }
   return {
     id: work.id,
     title: work.title,
@@ -496,6 +501,8 @@ export function summarizeWork(pack: ContentPack, work: Work): WorkSummary {
     unitName: pack.units[`${work.book}/${work.unit}`]?.name ?? work.unit,
     kind: work.kind,
     sentences: work.sentences.map((sentence) => sentence.text),
+    annotationCount,
+    translationCount,
     ...(work.vocabulary !== undefined ? { vocabulary: work.vocabulary } : {}),
   };
 }

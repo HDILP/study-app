@@ -77,15 +77,17 @@ public final class LegacySchedule {
 
     private LegacySchedule() {}
 
+    /** 校验评分只允许 remember / forgot / wrong。 */
+    public static void validateRating(String rating) {
+        if (!RATING_REMEMBER.equals(rating) && !RATING_FORGOT.equals(rating) && !RATING_WRONG.equals(rating)) {
+            throw new IllegalArgumentException("未知评分：" + rating);
+        }
+    }
+
     /** 固定规则间隔：记得 4 天，不记得/答错 1 天。 */
     public static long intervalForRating(String rating) {
-        if (RATING_REMEMBER.equals(rating)) {
-            return REMEMBER_INTERVAL_MS;
-        }
-        if (RATING_FORGOT.equals(rating) || RATING_WRONG.equals(rating)) {
-            return FORGOT_INTERVAL_MS;
-        }
-        throw new IllegalArgumentException("未知评分：" + rating);
+        validateRating(rating);
+        return RATING_REMEMBER.equals(rating) ? REMEMBER_INTERVAL_MS : FORGOT_INTERVAL_MS;
     }
 
     public static List<DueUnit> selectDue(List<Unit> units, List<LearningStateFile.Review> reviews) {
@@ -100,7 +102,7 @@ public final class LegacySchedule {
                     continue;
                 }
                 long at = ISO8601.parseTimestamp(review.reviewedAt, "reviewedAt");
-                intervalForRating(review.rating);
+                validateRating(review.rating);
                 LastReview existing = latestByUnit.get(review.unitId);
                 // 取最后一次复习记录；时间相同保留列表中后出现的一条。
                 if (existing == null || at >= existing.reviewedAtMillis) {

@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createEmptyState, importContentPack, listWorks, recordReview } from "@study-app/core";
-import { CueBody, answerLabel, cueLabel } from "../src/CueView.tsx";
-import { DueReview } from "../src/DueReview.tsx";
-import { SequentialWalk } from "../src/SequentialWalk.tsx";
-import { DEFAULT_STUDY_SETTINGS } from "../src/settings.ts";
-import { WorksPage } from "../src/WorksPage.tsx";
+import { CueBody, answerLabel, cueLabel } from "../src/CueView";
+import { DueReview } from "../src/DueReview";
+import { SequentialWalk } from "../src/SequentialWalk";
+import { buildDueQueue } from "../src/dueQueue";
+import { DEFAULT_STUDY_SETTINGS } from "../src/settings";
+import { WorksPage } from "../src/WorksPage";
 
 function createPack() {
   return importContentPack(
@@ -90,6 +91,17 @@ describe("注释与翻译在 Web 视图中的展示", () => {
       "当前句 · 整句挖空",
     );
     expect(answerLabel({ kind: "meaning", meaning: "放弃；抛弃" })).toBe("当前单词 · 挖空");
+    expect(
+      answerLabel({
+        kind: "character-error-context",
+        sentence: "床前明月光，疑是地上霜。",
+        charIndex: 1,
+      }),
+    ).toBe("错字 · 挖空");
+    expect(answerLabel({ kind: "title-author", title: "静夜思", author: "李白" })).toBe(
+      "当前句 · 整句挖空",
+    );
+    expect(answerLabel({ kind: "previous-sentence", text: "上一句" })).toBe("当前句 · 整句挖空");
 
     const pack = createPack();
     const html = renderToStaticMarkup(
@@ -113,13 +125,17 @@ describe("注释与翻译在 Web 视图中的展示", () => {
     const now = new Date();
     const state = recordReview(pack, createEmptyState(), S1, "remember", now);
 
+    const queue = buildDueQueue(pack, state, DEFAULT_STUDY_SETTINGS, [], "all", now);
     const html = renderToStaticMarkup(
       createElement(DueReview, {
         pack,
         state,
         settings: DEFAULT_STUDY_SETTINGS,
+        queue,
         selectedUnits: [],
         onSelectedUnitsChange: () => {},
+        vocabKind: "all",
+        onVocabKindChange: () => {},
         onRate: () => {},
         onToggleCharacterError: () => {},
         onOpenWorks: () => {},
@@ -139,13 +155,17 @@ describe("注释与翻译在 Web 视图中的展示", () => {
     state = recordReview(pack, state, S1_A1, "remember", now);
     state = recordReview(pack, state, S1_A2, "remember", now);
 
+    const queue = buildDueQueue(pack, state, DEFAULT_STUDY_SETTINGS, [], "all", now);
     const html = renderToStaticMarkup(
       createElement(DueReview, {
         pack,
         state,
         settings: DEFAULT_STUDY_SETTINGS,
+        queue,
         selectedUnits: [],
         onSelectedUnitsChange: () => {},
+        vocabKind: "all",
+        onVocabKindChange: () => {},
         onRate: () => {},
         onToggleCharacterError: () => {},
         onOpenWorks: () => {},

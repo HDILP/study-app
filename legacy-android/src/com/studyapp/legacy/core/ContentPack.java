@@ -44,6 +44,8 @@ public final class ContentPack {
         public String text;
         public List<Annotation> annotations;
         public String translation;
+        /** 情境提示保留字段：存在时只校验非空字符串，原样保留以便同格式导出。 */
+        public String prompt;
     }
 
     public static final class VocabEntry {
@@ -101,7 +103,7 @@ public final class ContentPack {
         parseBooks(root.get("books"), pack.books);
         parseUnits(root.get("units"), pack.books, pack.units);
         parseWorks(root.get("works"), pack.books, pack.units, pack.works);
-        parseMigrations(valueOrNull(root, "migrations", false), root.containsKey("migrations"), pack.migrations);
+        parseMigrations(root.get("migrations"), root.containsKey("migrations"), pack.migrations);
         return pack;
     }
 
@@ -175,6 +177,10 @@ public final class ContentPack {
                 throw new LegacyFormatException(
                     annotationWhere + " 的注释锚点 " + anchor + " 前缀与所在句子锚点 " + sentenceAnchor + " 不一致");
             }
+            if ((sentenceAnchor + ".t").equals(anchor)) {
+                throw new LegacyFormatException(
+                    annotationWhere + " 的注释锚点 " + anchor + " 与翻译单元 id 冲突：不能使用保留后缀 .t");
+            }
             if (seenAnchors.contains(anchor)) {
                 throw new LegacyFormatException("作品内注释锚点重复：" + anchor);
             }
@@ -219,6 +225,9 @@ public final class ContentPack {
             }
             if (item.containsKey("translation")) {
                 sentence.translation = requireString(item, "translation", sentenceWhere);
+            }
+            if (item.containsKey("prompt")) {
+                sentence.prompt = requireString(item, "prompt", sentenceWhere);
             }
             sentences.add(sentence);
         }
@@ -402,8 +411,9 @@ public final class ContentPack {
                         unitIdFor(work, entry.anchor),
                         entry.anchor,
                         work.id,
-                        entry.term,
+                        // 英语提示中文释义，回忆英文词条（与 core units.ts / Web 端一致）
                         entry.meaning,
+                        entry.term,
                         vocabHint(entry),
                         null));
                 }
@@ -543,6 +553,9 @@ public final class ContentPack {
                 if (sentence.translation != null) {
                     sentenceOut.put("translation", sentence.translation);
                 }
+                if (sentence.prompt != null) {
+                    sentenceOut.put("prompt", sentence.prompt);
+                }
                 sentencesOut.add(sentenceOut);
             }
             workOut.put("sentences", sentencesOut);
@@ -567,10 +580,6 @@ public final class ContentPack {
         }
         root.put("works", worksOut);
         return Json.stringify(root);
-    }
-
-    private static Object valueOrNull(Map<String, Object> map, String key, boolean unused) {
-        return map.get(key);
     }
 
     private static boolean isBlank(String value) {

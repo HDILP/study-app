@@ -1,4 +1,6 @@
-import { DEFAULT_DAILY_CAP } from "@study-app/core";
+import { DEFAULT_DAILY_CAP, isValidExamDate } from "@study-app/core";
+
+export { isValidExamDate };
 
 export interface ResolvedStudySettings {
   readonly examDate: string | null;
@@ -11,23 +13,6 @@ export const DEFAULT_STUDY_SETTINGS: ResolvedStudySettings = {
   dailyCap: DEFAULT_DAILY_CAP,
   errorMarkingEnabled: true,
 };
-
-const EXAM_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-function daysInMonth(year: number, month: number): number {
-  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
-  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  return days[month - 1] ?? 0;
-}
-
-export function isValidExamDate(value: string): boolean {
-  const match = EXAM_DATE_PATTERN.exec(value);
-  if (!match) return false;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month);
-}
 
 export function normalizeStudySettings(value: unknown): ResolvedStudySettings {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {

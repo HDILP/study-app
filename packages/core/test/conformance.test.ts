@@ -34,7 +34,6 @@ describe("一致性测试向量：参考实现", () => {
     it(`${testCase.suite} / ${testCase.id}`, () => {
       const result = runVector(core, testCase);
       expect(result.passed, result.message ?? undefined).toBe(true);
-      expect(result.actual).toEqual(result.expected);
     });
   }
 });

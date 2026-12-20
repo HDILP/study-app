@@ -206,7 +206,21 @@ public class LegacyDatabase extends SQLiteOpenHelper {
         db.execSQL("DELETE FROM meta WHERE key = ?", new Object[] { key });
     }
 
+    private static final String[] COUNTABLE_TABLES = {
+        "books", "pack_units", "works", "units", "reviews", "character_errors", "meta",
+    };
+
     public int countRows(String table) {
+        boolean allowed = false;
+        for (String candidate : COUNTABLE_TABLES) {
+            if (candidate.equals(table)) {
+                allowed = true;
+                break;
+            }
+        }
+        if (!allowed) {
+            throw new IllegalArgumentException("未知数据表：" + table);
+        }
         SQLiteDatabase db = getReadableDatabase();
         Cursor cursor = db.rawQuery("SELECT COUNT(*) FROM " + table, null);
         try {

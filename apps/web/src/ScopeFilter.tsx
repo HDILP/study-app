@@ -1,4 +1,5 @@
 import type { ContentPack } from "@study-app/core";
+import { toggleBookUnits } from "./scopeSelection";
 
 interface ScopeFilterProps {
   pack: ContentPack;
@@ -78,27 +79,46 @@ export function ScopeFilter({ pack, selectedUnits, onChange }: ScopeFilterProps)
 
       {groups.length > 0 && (
         <div className="scope-groups">
-          {groups.map((group) => (
-            <fieldset className="scope-book" key={group.book}>
-              <legend className="scope-book-name">{group.bookName}</legend>
-              <div className="scope-unit-list">
-                {group.units.map((unit) => (
-                  <label
-                    className={`scope-unit${selected.has(unit.key) ? " selected" : ""}`}
-                    key={unit.key}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selected.has(unit.key)}
-                      aria-label={`${group.bookName} ${unit.name}`}
-                      onChange={() => toggleUnit(unit.key)}
-                    />
-                    <span>{unit.name}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          ))}
+          {groups.map((group) => {
+            const unitKeys = group.units.map((unit) => unit.key);
+            const selectedCount = unitKeys.filter((key) => selected.has(key)).length;
+            const allSelected = unitKeys.length > 0 && selectedCount === unitKeys.length;
+            const someSelected = selectedCount > 0 && !allSelected;
+            return (
+              <fieldset className="scope-book" key={group.book}>
+                <legend className="scope-book-name">{group.bookName}</legend>
+                <label className={`scope-book-toggle${allSelected ? " selected" : ""}`}>
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    aria-checked={allSelected ? "true" : someSelected ? "mixed" : "false"}
+                    aria-label={`整本教材：${group.bookName}`}
+                    ref={(element) => {
+                      if (element) element.indeterminate = someSelected;
+                    }}
+                    onChange={() => onChange(toggleBookUnits(selectedUnits, unitKeys))}
+                  />
+                  <span>{allSelected ? "已选整本教材" : "整本教材"}</span>
+                </label>
+                <div className="scope-unit-list">
+                  {group.units.map((unit) => (
+                    <label
+                      className={`scope-unit${selected.has(unit.key) ? " selected" : ""}`}
+                      key={unit.key}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selected.has(unit.key)}
+                        aria-label={`${group.bookName} ${unit.name}`}
+                        onChange={() => toggleUnit(unit.key)}
+                      />
+                      <span>{unit.name}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            );
+          })}
         </div>
       )}
     </section>

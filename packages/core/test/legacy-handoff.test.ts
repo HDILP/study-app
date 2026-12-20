@@ -166,7 +166,8 @@ describe("legacy 端复习记录交接：现代端导入并从记录重放调度
 
     const queue = buildReviewQueue(pack, merged, { now: NOW });
     expect(queue.mode).toBe("due");
-    expect(queue.items.map((item) => item.unitId)).toEqual([S2, S1, S1 + ".e1"]);
+    // S1 的最后一条记录在 NOW 同一 UTC 日，不再补位；积压仍包含它
+    expect(queue.items.map((item) => item.unitId)).toEqual([S2, S1 + ".e1"]);
     expect(queue.backlog).toBe(2);
     expect(queue.pausedNew).toBe(false);
     expect(queue.items[0]).toEqual({
@@ -176,17 +177,18 @@ describe("legacy 端复习记录交接：现代端导入并从记录重放调度
       answer: "举头望明月，低头思故乡。",
     });
     expect(queue.items[1]).toEqual({
-      unitId: S1,
-      anchor: "s1",
-      cue: { kind: "title-author", title: "静夜思", author: "李白" },
-      answer: "床前明月光，疑是地上霜。",
-    });
-    expect(queue.items[2]).toEqual({
       unitId: S1 + ".e1",
       anchor: "s1.e1",
       cue: { kind: "character-error-context", sentence: "床前明月光，疑是地上霜。", charIndex: 1 },
       answer: "前",
       charIndex: 1,
     });
+
+    // 次日额度恢复后，S1 回到队列并排在最久未复习的 S2 之后
+    const nextDay = buildReviewQueue(pack, merged, {
+      now: new Date(Date.parse(NOW) + 24 * 60 * 60 * 1000).toISOString(),
+    });
+    expect(nextDay.items.map((item) => item.unitId)).toEqual([S2, S1, S1 + ".e1"]);
+    expect(nextDay.backlog).toBe(2);
   });
 });

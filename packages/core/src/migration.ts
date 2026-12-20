@@ -1,4 +1,5 @@
 import { ContentPackError, resolveUnit } from "./contentPack.ts";
+import { characterErrorUnitId } from "./units.ts";
 import type { CharacterError, ContentPack, LearningState, Migration, ReviewRecord } from "./types.ts";
 
 export class PackMigrationError extends ContentPackError {
@@ -28,10 +29,6 @@ function migrateUnitId(unitId: string, migrations: readonly Migration[]): string
     current = next;
   }
   throw new PackMigrationError(`迁移规则存在循环，无法迁移 id：${unitId}`);
-}
-
-function charErrorUnitId(sentenceUnitId: string, charIndex: number): string {
-  return `${sentenceUnitId}.e${charIndex}`;
 }
 
 export function reconcileLearningState(
@@ -65,7 +62,7 @@ export function reconcileLearningState(
         `错字记录与原文不符：${sentenceUnitId} 第 ${error.charIndex} 个字应为「${expected}」，记录为「${error.char}」`,
       );
     } else {
-      derivedErrorUnitIds.add(charErrorUnitId(sentenceUnitId, error.charIndex));
+      derivedErrorUnitIds.add(characterErrorUnitId(sentenceUnitId, error.charIndex));
     }
 
     nextCharacterErrors.push({ ...error, sentenceUnitId });
@@ -95,9 +92,8 @@ export function reconcileLearningState(
     return { state, migrated: false };
   }
 
-  const { characterErrors: _previousErrors, ...rest } = state;
   const nextState: LearningState = {
-    ...rest,
+    schema: state.schema,
     reviews: nextReviews,
     ...(state.characterErrors !== undefined ? { characterErrors: nextCharacterErrors } : {}),
   };

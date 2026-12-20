@@ -1,4 +1,6 @@
-export type VocabKindSelection = "all" | "word" | "phrase";
+import type { VocabKindSelection } from "./dueQueue";
+
+export type { VocabKindSelection };
 
 interface VocabKindFilterProps {
   value: VocabKindSelection;

@@ -4,7 +4,7 @@ import {
   importContentPack,
   recordReview,
 } from "@study-app/core";
-import { toggleCharacterError } from "../src/characterErrors.ts";
+import { toggleCharacterError } from "../src/characterErrors";
 
 const pack = importContentPack(
   JSON.stringify({

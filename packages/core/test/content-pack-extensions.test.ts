@@ -115,6 +115,14 @@ describe("扩展内容包解析", () => {
     expect(phrases.vocabulary).toEqual([{ anchor: "p001", term: "take off", meaning: "起飞；脱下" }]);
   });
 
+  it("接受可选保留字段 prompt（情境默写式提示，预留不实现）", () => {
+    const raw = extendedPackObject();
+    raw.works[0]!.sentences[0]!.prompt = "提示：蜀道之艰险";
+    const pack = importJson(raw);
+    expect(pack.works[0]!.sentences[0]!.prompt).toBe("提示：蜀道之艰险");
+    expect(pack.works[0]!.sentences[1]!.prompt).toBeUndefined();
+  });
+
   it("migrations 缺省为空数组，英语 sentences 可以省略", () => {
     const raw = extendedPackObject() as Record<string, unknown>;
     delete raw.migrations;
@@ -202,6 +210,8 @@ describe("扩展内容包解析", () => {
       id: "chinese/bx1/u1/shu-dao-nan",
       kind: "poem",
       sentences: ["噫吁嚱，危乎高哉！", "蜀道之难，难于上青天。"],
+      annotationCount: 3,
+      translationCount: 1,
     });
     expect(works[0]!.vocabulary).toBeUndefined();
     expect(works[1]).toMatchObject({
@@ -236,6 +246,25 @@ describe("扩展内容包校验", () => {
     const emptyTranslation = extendedPackObject();
     emptyTranslation.works[0]!.sentences[0]!.translation = "   ";
     expect(() => importJson(emptyTranslation)).toThrow(ContentPackError);
+
+    const conflictingAnchor = extendedPackObject();
+    conflictingAnchor.works[0]!.sentences[0]!.annotations[0]!.anchor = "s1.t";
+    expect(() => importJson(conflictingAnchor)).toThrow(/冲突/);
+    expect(() => importJson(conflictingAnchor)).toThrow(ContentPackError);
+  });
+
+  it("拒绝空的或非字符串的 prompt 字段", () => {
+    const emptyPrompt = extendedPackObject();
+    emptyPrompt.works[0]!.sentences[0]!.prompt = "   ";
+    expect(() => importJson(emptyPrompt)).toThrow(ContentPackError);
+
+    const nonStringPrompt = extendedPackObject() as any;
+    nonStringPrompt.works[0]!.sentences[0]!.prompt = 42;
+    expect(() => importJson(nonStringPrompt)).toThrow(ContentPackError);
+
+    const nullPrompt = extendedPackObject() as any;
+    nullPrompt.works[0]!.sentences[0]!.prompt = null;
+    expect(() => importJson(nullPrompt)).toThrow(ContentPackError);
   });
 
   it("拒绝英语词表作品的非法 kind、空词表、错误锚点前缀、重复锚点或非空句子", () => {

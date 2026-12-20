@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createEmptyState, importContentPack, recordReview } from "@study-app/core";
+import { DEFAULT_STUDY_SETTINGS } from "../src/settings";
 import {
-  DEFAULT_SETTINGS,
   SETTINGS_KEY,
   loadContentPack,
   loadLearningState,
@@ -11,7 +11,7 @@ import {
   saveLearningState,
   saveSettings,
   type KeyValueStorage,
-} from "../src/storage.ts";
+} from "../src/storage";
 
 function createFakeStorage(initial: Record<string, string> = {}): KeyValueStorage & {
   data: Map<string, string>;
@@ -130,15 +130,15 @@ describe("Web 本地持久化", () => {
 
   it("设置默认开启错字标记，读取缺失、损坏或部分字段时回退默认值", () => {
     expect(SETTINGS_KEY).toBe("study-app.settings");
-    expect(DEFAULT_SETTINGS).toEqual({
+    expect(DEFAULT_STUDY_SETTINGS).toEqual({
       examDate: null,
       dailyCap: 100,
       errorMarkingEnabled: true,
     });
-    expect(loadSettings(createFakeStorage())).toEqual(DEFAULT_SETTINGS);
-    expect(loadSettings(createFakeStorage({ [SETTINGS_KEY]: "{bad" }))).toEqual(DEFAULT_SETTINGS);
+    expect(loadSettings(createFakeStorage())).toEqual(DEFAULT_STUDY_SETTINGS);
+    expect(loadSettings(createFakeStorage({ [SETTINGS_KEY]: "{bad" }))).toEqual(DEFAULT_STUDY_SETTINGS);
     expect(loadSettings(createFakeStorage({ [SETTINGS_KEY]: JSON.stringify({ errorMarkingEnabled: "no" }) }))).toEqual(
-      DEFAULT_SETTINGS,
+      DEFAULT_STUDY_SETTINGS,
     );
     expect(loadSettings(createFakeStorage({ [SETTINGS_KEY]: JSON.stringify({ errorMarkingEnabled: false }) }))).toEqual({
       examDate: null,
@@ -212,7 +212,7 @@ describe("Web 本地持久化", () => {
     expect(loadContentPack(broken)).toBeNull();
     expect(loadLearningState(broken)).toEqual(createEmptyState());
     expect(loadSettings(broken)).toEqual({ examDate: null, dailyCap: 100, errorMarkingEnabled: true });
-    expect(loadSettings(broken)).toEqual(DEFAULT_SETTINGS);
+    expect(loadSettings(broken)).toEqual(DEFAULT_STUDY_SETTINGS);
     expect(() => saveContentPack(createPackJson(), broken)).not.toThrow();
     expect(() => saveLearningState(createEmptyState(), broken)).not.toThrow();
     expect(() => saveSettings({ dailyCap: 20 }, broken)).not.toThrow();
