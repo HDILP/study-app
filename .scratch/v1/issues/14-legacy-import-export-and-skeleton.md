@@ -14,4 +14,4 @@
 
 ## Comments
 
-- 2026-12-20：已实现并打包（ticket/14 合并提交 `6f59bd9`，修复 `86c2bec`）：原生 Java Android 工程 `legacy-android/`（minSdk 19），可导入内容包与学习状态、SQLite 存储并同格式导出，SQL 仅用 3.7.11 子集，APK 同时含 v1+v2 签名。已通过 JVM 测试、SQL 校验、现代端解析校验与 APK 构建；签名 APK 位于 `/workspace/artifacts/legacy-app.apk`。沙箱无 Android 4.4 真机/模拟器，安装运行与新老设备实机安装未验证，相关两项保持未勾选。
+- 2026-12-20：已实现并打包（ticket/14 合并提交 `6f59bd9`，修复 `86c2bec`）：原生 Java Android 工程 `legacy-android/`（minSdk 19），可导入内容包与学习状态、SQLite 存储并同格式导出，SQL 仅用 3.7.11 子集，APK 同时含 v1+v2 签名。已通过 JVM 测试、SQL 校验、现代端解析校验与 APK 构建；签名 APK 位于 `/workspace/artifacts/legacy-app.apk`。沙箱无 Android 4.4 真机/模拟器，安装运行与新老设备实机安装未验证，相关两项保持未勾选。GitHub Actions Package run `50593121919` 已成功构建并上传 `legacy-android-apk`（API 19，v1+v2 签名），artifact 保留 14 天。
