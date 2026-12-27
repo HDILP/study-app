@@ -10,6 +10,7 @@ import {
   mergeLearningStates,
   parseLearningState,
   reconcileLearningState,
+  resolveWalkPositionIndex,
   serializeLearningState,
 } from "../../packages/core/src/index.ts";
 
@@ -149,6 +150,30 @@ assert(
     legacyWalk.unitIds,
   ),
   "legacy 与现代端的逐篇推进顺序一致",
+);
+
+// 位置回退规则与现代端一致（同一份向量）：位置指向的单元消失时退到仍存在的那条。
+const fallback = JSON.parse(readFileSync(join(dir, "legacy-walk-fallback.json"), "utf8"));
+const fallbackState = {
+  schema: "study-app/state@1",
+  reviews: [],
+  walkPositions: [
+    {
+      workId: fallback.workId,
+      unitId: fallback.missingUnitId,
+      updatedAt: "2026-12-20T05:00:00.000Z",
+    },
+    {
+      workId: fallback.workId,
+      unitId: fallback.validUnitId,
+      updatedAt: "2026-12-20T04:00:00.000Z",
+    },
+  ],
+};
+const modernStartIndex = resolveWalkPositionIndex(vectorPack, fallbackState, fallback.workId);
+assert(
+  modernWalk.items[modernStartIndex].unitId === fallback.startUnitId,
+  "位置回退规则与现代端一致",
 );
 
 // legacy 复习闭环导出的学习状态（固定规则 + 真实时间戳）交给现代端导入与重放。

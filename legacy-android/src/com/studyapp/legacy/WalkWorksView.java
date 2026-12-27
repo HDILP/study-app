@@ -2,7 +2,6 @@ package com.studyapp.legacy;
 
 import android.app.Activity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -14,7 +13,7 @@ import com.studyapp.legacy.core.LegacyWork;
 import java.util.List;
 
 /**
- * 作品列表：每篇作品显示上次推进到哪，并给出进入推进的按钮。
+ * 作品列表：每篇作品显示卡片预览与上次推进到哪，并给出进入推进的入口。
  * 主界面与逐篇推进页共用这一份。
  */
 final class WalkWorksView {
@@ -40,8 +39,8 @@ final class WalkWorksView {
 
             TextView title = new TextView(activity);
             title.setText(entry.title);
-            title.setTextSize(18);
-            title.setPadding(0, LegacyUi.dp(activity, 12), 0, LegacyUi.dp(activity, 2));
+            title.setTextSize(17);
+            title.setPadding(0, LegacyUi.dp(activity, 14), 0, LegacyUi.dp(activity, 2));
             container.addView(title);
 
             TextView meta = new TextView(activity);
@@ -49,23 +48,32 @@ final class WalkWorksView {
             meta.setTextSize(13);
             container.addView(meta);
 
+            if (entry.preview.length() > 0) {
+                TextView preview = new TextView(activity);
+                preview.setText(entry.preview);
+                preview.setTextSize(13);
+                preview.setPadding(0, LegacyUi.dp(activity, 2), 0, LegacyUi.dp(activity, 2));
+                container.addView(preview);
+            }
+
             if (entry.positionLabel != null) {
                 TextView position = new TextView(activity);
                 position.setText("上次推进到：" + entry.positionLabel);
                 position.setTextSize(13);
-                position.setPadding(0, LegacyUi.dp(activity, 2), 0, LegacyUi.dp(activity, 4));
+                position.setPadding(0, LegacyUi.dp(activity, 2), 0, LegacyUi.dp(activity, 2));
                 container.addView(position);
             }
 
-            Button button = new Button(activity);
-            button.setText(entry.positionLabel == null ? "开始" : "继续");
-            button.setAllCaps(false);
-            button.setOnClickListener(new View.OnClickListener() {
+            TextView action = new TextView(activity);
+            action.setText(entry.positionLabel == null ? "开始" : "继续");
+            action.setTextSize(16);
+            action.setPadding(0, LegacyUi.dp(activity, 6), 0, LegacyUi.dp(activity, 2));
+            action.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View view) {
                     listener.onWorkSelected(entry.workId);
                 }
             });
-            container.addView(button);
+            container.addView(action);
         }
     }
 }

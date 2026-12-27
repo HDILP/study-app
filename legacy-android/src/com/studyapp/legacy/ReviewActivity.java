@@ -189,9 +189,8 @@ public class ReviewActivity extends Activity {
         cueLabelView.setVisibility(View.VISIBLE);
         cueLabelView.setText(card.cueLabel);
         cueTextView.setVisibility(View.VISIBLE);
-        cueTextView.setText(card.cueText.length() == 0 ? "（无额外提示）" : card.cueText);
-        answerLabelView.setVisibility(View.VISIBLE);
-        answerLabelView.setText("回忆后自评");
+        cueTextView.setText(card.cueText);
+        answerLabelView.setVisibility(View.GONE);
         answerView.setVisibility(View.VISIBLE);
         answerView.setText(card.maskedAnswer);
         ratingRow.setVisibility(View.VISIBLE);
@@ -250,6 +249,6 @@ public class ReviewActivity extends Activity {
     }
 
     private int dp(int value) {
-        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+        return LegacyUi.dp(this, value);
     }
 }

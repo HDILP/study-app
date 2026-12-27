@@ -30,7 +30,7 @@ public final class LegacyWalkTest {
     public static int run(String vectorsDir, final String outDir) throws Exception {
         int failures = 0;
         final Object root = Json.parse(TestSupport.readText(vectorsDir + "/content-pack.json"));
-        final Map<String, Object> extended = findCase(root, "content-pack/valid/extended-chinese-english");
+        final Map<String, Object> extended = TestSupport.findCase(root, "content-pack/valid/extended-chinese-english");
         final Map<String, Object> input = TestSupport.asMap(extended.get("input"));
         final ContentPack pack = ContentPack.parse(Json.stringify(input.get("pack")));
         final List<LegacySchedule.Unit> all = unitsOf(pack);
@@ -50,13 +50,13 @@ public final class LegacyWalkTest {
                 List<LegacyWalk.Step> words =
                     LegacyWalk.steps(unitsOfWork(all, WORDS), new ArrayList<LearningStateFile.Review>());
                 TestSupport.assertEquals(2, words.size(), "单词作品 2 个词条");
-                TestSupport.assertEquals("english/yybx1/u1/w001", words.get(0).unit.unitId, "单词按词表顺序");
+                TestSupport.assertEquals("english/yybx1/u1/w001", words.get(0).unit.unitId, "单词按作品顺序");
                 TestSupport.assertEquals("english/yybx1/u1/w002", words.get(1).unit.unitId, "第二个单词");
 
                 List<LegacyWalk.Step> phrases =
                     LegacyWalk.steps(unitsOfWork(all, PHRASES), new ArrayList<LearningStateFile.Review>());
                 TestSupport.assertEquals(1, phrases.size(), "短语作品 1 个短语");
-                TestSupport.assertEquals("english/yybx1/u1/p001", phrases.get(0).unit.unitId, "短语按词表顺序");
+                TestSupport.assertEquals("english/yybx1/u1/p001", phrases.get(0).unit.unitId, "短语按作品顺序");
             }
         });
 
@@ -134,14 +134,14 @@ public final class LegacyWalkTest {
                 positions.add(new LearningStateFile.WalkPosition(WORK, S1, "2026-12-20T04:00:00.000Z"));
                 LegacyWalk.Session session = LegacyWalk.Session.start(
                     unitsOfWork(all, WORK), new ArrayList<LearningStateFile.Review>(), positions);
-                LearningStateFile.Review review = session.rate("remember", "2026-12-20T05:00:00.000Z");
+                LearningStateFile.Review review = session.reviewToWrite("remember", "2026-12-20T05:00:00.000Z");
                 TestSupport.assertEquals(S1, review.unitId, "评分写的是当前展示的单元");
                 TestSupport.assertEquals("remember", review.rating, "评分原样带出");
                 TestSupport.assertEquals("2026-12-20T05:00:00.000Z", review.reviewedAt, "评分带真实时间戳");
-                TestSupport.assertEquals(S1, session.position("2026-12-20T05:00:00.000Z").unitId,
+                TestSupport.assertEquals(S1, session.positionToWrite("2026-12-20T05:00:00.000Z").unitId,
                     "评分不改变位置");
                 session.next();
-                TestSupport.assertEquals(S1A1, session.position("2026-12-20T05:00:00.000Z").unitId,
+                TestSupport.assertEquals(S1A1, session.positionToWrite("2026-12-20T05:00:00.000Z").unitId,
                     "翻到下一个单元位置才推进");
             }
         });
@@ -213,6 +213,19 @@ public final class LegacyWalkTest {
             payload.put("workId", WORK);
             payload.put("unitIds", unitIds);
             writeFile(new File(outDir, "legacy-walk-order.json"), Json.stringify(payload));
+
+            // 位置回退场景：一条位置指向已消失的单元，另一条仍存在但更旧。
+            List<LearningStateFile.WalkPosition> fallbackPositions = new ArrayList<LearningStateFile.WalkPosition>();
+            fallbackPositions.add(new LearningStateFile.WalkPosition(WORK, WORK + "/s9", "2026-12-20T05:00:00.000Z"));
+            fallbackPositions.add(new LearningStateFile.WalkPosition(WORK, S1A1, "2026-12-20T04:00:00.000Z"));
+            LegacyWalk.Session fallbackSession = LegacyWalk.Session.start(
+                unitsOfWork(all, WORK), new ArrayList<LearningStateFile.Review>(), fallbackPositions);
+            Map<String, Object> fallbackPayload = new LinkedHashMap<String, Object>();
+            fallbackPayload.put("workId", WORK);
+            fallbackPayload.put("missingUnitId", WORK + "/s9");
+            fallbackPayload.put("validUnitId", S1A1);
+            fallbackPayload.put("startUnitId", fallbackSession.current().unit.unitId);
+            writeFile(new File(outDir, "legacy-walk-fallback.json"), Json.stringify(fallbackPayload));
         }
 
         return failures;
@@ -247,17 +260,6 @@ public final class LegacyWalkTest {
             }
         }
         return null;
-    }
-
-    private static Map<String, Object> findCase(Object root, String id) {
-        List<Object> cases = TestSupport.asList(TestSupport.asMap(root).get("cases"));
-        for (Object raw : cases) {
-            Map<String, Object> item = TestSupport.asMap(raw);
-            if (id.equals(item.get("id"))) {
-                return item;
-            }
-        }
-        throw new AssertionError("找不到向量：" + id);
     }
 
     private static void writeFile(File file, String text) throws Exception {

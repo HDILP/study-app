@@ -31,7 +31,8 @@ import java.util.TimeZone;
 /**
  * legacy 端主界面：分三层——今天到期、逐篇推进、内容与数据。
  *
- * 没有内容包时只留导入入口，其余入口不占位。
+ * 主入口用按钮，低频操作用文字行，层级由布局自己表达。
+ * 没有内容包时只留导入入口，其余不占位。
  */
 public class MainActivity extends Activity {
     private static final int REQ_IMPORT_PACK = 1001;
@@ -72,52 +73,27 @@ public class MainActivity extends Activity {
 
         boolean hasPack = db.getMetaValue("pack.id") != null;
         if (hasPack) {
-            addText(db.getMetaValue("pack.name") + " " + db.getMetaValue("pack.version"), 13);
+            addText(nullToEmpty(db.getMetaValue("pack.name")) + " "
+                + nullToEmpty(db.getMetaValue("pack.version")), 13);
             addText("作品 " + db.countRows("works") + " 个 · 复习单元 " + db.countRows("units") + " 个", 13);
-            addSection("今天");
-            List<LegacySchedule.Unit> units = db.listReviewUnits();
-            int due = LegacyMainView.dueCount(units, db.listReviews(), System.currentTimeMillis());
-            addText(LegacyMainView.todayState(due), 15);
-            addButton("开始复习", new Runnable() {
-                public void run() {
-                    startActivity(new Intent(MainActivity.this, ReviewActivity.class));
-                }
-            });
-
-            addSection("逐篇推进");
-            if (db.listWorks().isEmpty()) {
-                addText(LegacyMainView.noWorksState(), 15);
-            } else {
-                WalkWorksView.build(this, db, container, new WalkWorksView.OnWorkSelected() {
-                    public void onWorkSelected(String workId) {
-                        startActivity(WalkActivity.intent(MainActivity.this, workId));
-                    }
-                });
-            }
         }
 
-        addSection("内容与数据");
-        addButton("导入内容包", new Runnable() {
-            public void run() {
-                pickFile(REQ_IMPORT_PACK);
-            }
-        });
+        int due = 0;
         if (hasPack) {
-            addButton("导入学习状态", new Runnable() {
-                public void run() {
-                    pickFile(REQ_IMPORT_STATE);
-                }
-            });
-            addButton("导出学习状态", new Runnable() {
-                public void run() {
-                    exportState();
-                }
-            });
-            addButton("导出内容包", new Runnable() {
-                public void run() {
-                    exportPack();
-                }
-            });
+            due = LegacyMainView.dueCount(
+                db.listReviewUnits(), db.listReviews(), System.currentTimeMillis());
+        }
+        List<LegacyMainView.Section> sections = LegacyMainView.layout(hasPack, due);
+        for (int i = 0; i < sections.size(); i++) {
+            LegacyMainView.Section section = sections.get(i);
+            addSection(section.label);
+            if (section.worksList) {
+                renderWorks();
+                continue;
+            }
+            for (int j = 0; j < section.entries.size(); j++) {
+                renderEntry(section.entries.get(j));
+            }
         }
 
         if (messageText.length() > 0) {
@@ -125,11 +101,88 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** 逐篇推进这组的内容：作品列表，每篇显示上次推进到哪。 */
+    private void renderWorks() {
+        if (db.listWorks().isEmpty()) {
+            addText(LegacyMainView.noWorksState(), 15);
+            return;
+        }
+        WalkWorksView.build(this, db, container, new WalkWorksView.OnWorkSelected() {
+            public void onWorkSelected(String workId) {
+                startActivity(WalkActivity.intent(MainActivity.this, workId));
+            }
+        });
+    }
+
+    /** 按角色渲染一项：主入口是按钮，低频操作是文字行，实情是普通文字。 */
+    private void renderEntry(LegacyMainView.Entry entry) {
+        if (entry.kind == LegacyMainView.EntryKind.TEXT) {
+            addText(entry.text, 15);
+            return;
+        }
+        if (entry.kind == LegacyMainView.EntryKind.PRIMARY) {
+            addPrimaryButton(entry.text);
+            return;
+        }
+        addSecondaryAction(entry.text, entry.action);
+    }
+
+    private void addPrimaryButton(String label) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View view) {
+                startActivity(new Intent(MainActivity.this, ReviewActivity.class));
+            }
+        });
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.topMargin = LegacyUi.dp(this, 8);
+        container.addView(button, params);
+    }
+
+    /** 低频操作：文字行，不用按钮抢主入口的视线。 */
+    private void addSecondaryAction(String label, final LegacyMainView.Action action) {
+        TextView view = new TextView(this);
+        view.setText(label);
+        view.setTextSize(16);
+        view.setPadding(0, LegacyUi.dp(this, 14), 0, LegacyUi.dp(this, 2));
+        view.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View view) {
+                runAction(action);
+            }
+        });
+        container.addView(view);
+    }
+
+    private void runAction(LegacyMainView.Action action) {
+        if (action == null) {
+            return;
+        }
+        switch (action) {
+            case IMPORT_PACK:
+                pickFile(REQ_IMPORT_PACK);
+                break;
+            case IMPORT_STATE:
+                pickFile(REQ_IMPORT_STATE);
+                break;
+            case EXPORT_STATE:
+                exportState();
+                break;
+            case EXPORT_PACK:
+                exportPack();
+                break;
+            default:
+                break;
+        }
+    }
+
     private void addSection(String label) {
         TextView section = new TextView(this);
         section.setText(label);
-        section.setTextSize(15);
-        section.setPadding(0, LegacyUi.dp(this, 16), 0, LegacyUi.dp(this, 4));
+        section.setTextSize(13);
+        section.setPadding(0, LegacyUi.dp(this, 20), 0, LegacyUi.dp(this, 4));
         container.addView(section);
     }
 
@@ -139,21 +192,6 @@ public class MainActivity extends Activity {
         view.setTextSize(size);
         view.setPadding(0, LegacyUi.dp(this, 2), 0, LegacyUi.dp(this, 2));
         container.addView(view);
-    }
-
-    private void addButton(String label, final Runnable action) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setAllCaps(false);
-        button.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View view) {
-                action.run();
-            }
-        });
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.topMargin = LegacyUi.dp(this, 8);
-        container.addView(button, params);
     }
 
     private void pickFile(int requestCode) {
@@ -380,6 +418,10 @@ public class MainActivity extends Activity {
 
     private String sanitize(String value) {
         return value == null ? "unknown" : value.replaceAll("[^a-zA-Z0-9._-]", "_");
+    }
+
+    private String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 
     private String messageOf(Throwable error) {

@@ -16,7 +16,7 @@ public final class LegacyReviewExportTest {
     public static int run(String vectorsDir, final String outDir) throws Exception {
         int failures = 0;
         final Object root = Json.parse(TestSupport.readText(vectorsDir + "/content-pack.json"));
-        final Map<String, Object> extended = findCase(root, "content-pack/valid/extended-chinese-english");
+        final Map<String, Object> extended = TestSupport.findCase(root, "content-pack/valid/extended-chinese-english");
 
         failures += TestSupport.run("legacy 复习闭环：固定规则流动、真实时间戳与导出 round-trip", new TestSupport.Case() {
             public void run() throws Exception {
@@ -156,17 +156,6 @@ public final class LegacyReviewExportTest {
             }
         }
         return false;
-    }
-
-    private static Map<String, Object> findCase(Object root, String id) {
-        List<Object> cases = TestSupport.asList(TestSupport.asMap(root).get("cases"));
-        for (Object raw : cases) {
-            Map<String, Object> item = TestSupport.asMap(raw);
-            if (id.equals(item.get("id"))) {
-                return item;
-            }
-        }
-        throw new AssertionError("找不到向量：" + id);
     }
 
     private static void writeFile(File file, String text) throws Exception {

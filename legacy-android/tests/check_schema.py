@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """校验 legacy-android/schema.sql：SQLite 3.7.11 语法子集检查 + 执行与 CRUD 冒烟。"""
+import os
 import re
 import sqlite3
 import sys
@@ -136,13 +137,18 @@ def main():
     cur.execute("UPDATE meta SET value = ? WHERE key = ?", (position_value, position_key))
     row = cur.execute("SELECT value FROM meta WHERE key = ?", (position_key,)).fetchone()
     assert row[0] == position_value, row
-    # 重新导入内容包只清 pack.* 的 meta 键，推进位置必须留下：位置回退规则靠它。
-    cur.execute(
-        "DELETE FROM meta WHERE key IN ('pack.id', 'pack.name', 'pack.version', 'pack.license', 'pack.json')"
+    # replacePack 只能清 pack.* 的 meta 键：推进位置留在 meta 里，位置回退规则才有依据。
+    source_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "src", "com", "studyapp", "legacy", "LegacyDatabase.java",
     )
-    row = cur.execute("SELECT value FROM meta WHERE key = ?", (position_key,)).fetchone()
-    assert row is not None and "s1.a1" in row[0], row
-    print("PASS 重新导入内容包只清 pack.* 的 meta 键，推进位置保留（回退规则的前提）")
+    with open(source_path, encoding="utf-8") as handle:
+        source = handle.read()
+    deleted_keys = re.findall(r'deleteMeta\(db, "([^"]+)"\)', source)
+    assert deleted_keys, "LegacyDatabase 里找不到 deleteMeta 调用"
+    for key in deleted_keys:
+        assert key.startswith("pack."), "replacePack 删了非 pack.* 的 meta 键：" + key
+    print("PASS replacePack 只清 pack.* 的 meta 键（推进位置留在 meta 里，位置回退才有依据）")
     conn.commit()
     cur.execute("DELETE FROM reviews WHERE unit_id = ?", ("chinese/bx1/u1/shu-dao-nan/s1",))
     conn.commit()

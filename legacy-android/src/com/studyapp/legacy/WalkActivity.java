@@ -136,9 +136,12 @@ public class WalkActivity extends Activity {
 
         List<LegacySchedule.Unit> units = db.listUnitsForWork(workId);
         List<LearningStateFile.Review> reviews = db.listReviews();
-        List<LearningStateFile.WalkPosition> positions = positionsOfWork(workId);
+        List<LearningStateFile.WalkPosition> positions =
+            LegacyWalk.positionsForWork(workId, db.listWalkPositions());
         session = LegacyWalk.Session.start(units, reviews, positions);
-        storedPosition = positionFor(session.current(), positions);
+        storedPosition = session.current() == null
+            ? null
+            : LegacyWalk.positionForUnit(session.current().unit.unitId, positions);
         if (session.size() == 0) {
             addText(LegacyMainView.noUnitsState(), 15);
             addButton("返回作品列表", new Runnable() {
@@ -264,7 +267,8 @@ public class WalkActivity extends Activity {
             return;
         }
         ReviewCard card = ReviewCard.forUnit(step.unit, step.translationCue);
-        LearningStateFile.Review review = session.rate(rating, ISO8601.toIso(System.currentTimeMillis()));
+        LearningStateFile.Review review =
+            session.reviewToWrite(rating, ISO8601.toIso(System.currentTimeMillis()));
         if (review == null) {
             return;
         }
@@ -284,15 +288,15 @@ public class WalkActivity extends Activity {
         nextButton.setText(session.hasNext() ? "下一个" : "完成本篇");
     }
 
-    /** 翻到下一个单元：位置随之推进。 */
+    /** 翻到下一个单元：位置随之推进；本篇完成就回主界面。 */
     private void goNext() {
         if (session == null) {
-            showWorks();
+            finish();
             return;
         }
         LegacyWalk.Step step = session.next();
         if (step == null) {
-            showWorks();
+            finish();
             return;
         }
         statusView.setText("");
@@ -310,38 +314,10 @@ public class WalkActivity extends Activity {
         String updatedAt = ISO8601.toIso(System.currentTimeMillis());
         try {
             db.saveWalkPosition(workId, step.unit.unitId, updatedAt);
-            storedPosition = session.position(updatedAt);
+            storedPosition = session.positionToWrite(updatedAt);
         } catch (RuntimeException error) {
             statusView.setText("写入推进位置失败：" + messageOf(error));
         }
-    }
-
-    /** 位置里指向当前展示单元的那一条。 */
-    private LearningStateFile.WalkPosition positionFor(
-            LegacyWalk.Step step, List<LearningStateFile.WalkPosition> positions) {
-        if (step == null) {
-            return null;
-        }
-        for (int i = 0; i < positions.size(); i++) {
-            LearningStateFile.WalkPosition position = positions.get(i);
-            if (position != null && step.unit.unitId.equals(position.unitId)) {
-                return position;
-            }
-        }
-        return null;
-    }
-
-    /** 该作品的全部位置。 */
-    private List<LearningStateFile.WalkPosition> positionsOfWork(String targetWorkId) {
-        List<LearningStateFile.WalkPosition> positions = db.listWalkPositions();
-        List<LearningStateFile.WalkPosition> result = new java.util.ArrayList<LearningStateFile.WalkPosition>();
-        for (int i = 0; i < positions.size(); i++) {
-            LearningStateFile.WalkPosition position = positions.get(i);
-            if (position != null && targetWorkId.equals(position.workId)) {
-                result.add(position);
-            }
-        }
-        return result;
     }
 
     private void addText(String text, int size) {

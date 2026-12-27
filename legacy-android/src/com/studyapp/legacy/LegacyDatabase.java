@@ -241,27 +241,6 @@ public class LegacyDatabase extends SQLiteOpenHelper {
         }
     }
 
-    public String getWorksSummaryText() {
-        SQLiteDatabase db = getReadableDatabase();
-        Cursor cursor = db.rawQuery(
-            "SELECT title, author, kind, book_name, unit_name FROM works ORDER BY sort_order",
-            null);
-        StringBuilder builder = new StringBuilder();
-        try {
-            while (cursor.moveToNext()) {
-                if (builder.length() > 0) {
-                    builder.append('\n');
-                }
-                builder.append("• ").append(cursor.getString(0))
-                    .append(" — ").append(cursor.getString(1))
-                    .append("（").append(cursor.getString(2)).append("）\n  ")
-                    .append(cursor.getString(3)).append(" / ").append(cursor.getString(4));
-            }
-        } finally {
-            cursor.close();
-        }
-        return builder.toString();
-    }
 
     public List<LearningStateFile.Review> listReviews() {
         SQLiteDatabase db = getReadableDatabase();
@@ -360,16 +339,7 @@ public class LegacyDatabase extends SQLiteOpenHelper {
         List<LegacySchedule.Unit> units = new ArrayList<LegacySchedule.Unit>();
         try {
             while (cursor.moveToNext()) {
-                units.add(new LegacySchedule.Unit(
-                    cursor.getString(0),
-                    cursor.getString(1),
-                    cursor.getString(2),
-                    cursor.getString(3),
-                    cursor.getInt(4),
-                    cursor.getString(5),
-                    cursor.getString(6),
-                    cursor.getString(7),
-                    cursor.getString(8)));
+                units.add(unitFrom(cursor));
             }
         } finally {
             cursor.close();
@@ -386,18 +356,23 @@ public class LegacyDatabase extends SQLiteOpenHelper {
         List<LegacyWork> works = new ArrayList<LegacyWork>();
         try {
             while (cursor.moveToNext()) {
-                works.add(new LegacyWork(
-                    cursor.getString(0),
-                    cursor.getString(1),
-                    cursor.getString(2),
-                    cursor.getString(3),
-                    cursor.getString(4),
-                    cursor.getInt(5)));
+                works.add(workFrom(cursor));
             }
         } finally {
             cursor.close();
         }
         return works;
+    }
+
+    /** 从游标读出一篇作品。 */
+    private LegacyWork workFrom(Cursor cursor) {
+        return new LegacyWork(
+            cursor.getString(0),
+            cursor.getString(1),
+            cursor.getString(2),
+            cursor.getString(3),
+            cursor.getString(4),
+            cursor.getInt(5));
     }
 
     /** 某篇作品的复习单元（按 sort_order、unit_id）。 */
@@ -410,21 +385,26 @@ public class LegacyDatabase extends SQLiteOpenHelper {
         List<LegacySchedule.Unit> units = new ArrayList<LegacySchedule.Unit>();
         try {
             while (cursor.moveToNext()) {
-                units.add(new LegacySchedule.Unit(
-                    cursor.getString(0),
-                    cursor.getString(1),
-                    cursor.getString(2),
-                    cursor.getString(3),
-                    cursor.getInt(4),
-                    cursor.getString(5),
-                    cursor.getString(6),
-                    cursor.getString(7),
-                    cursor.getString(8)));
+                units.add(unitFrom(cursor));
             }
         } finally {
             cursor.close();
         }
         return units;
+    }
+
+    /** 从游标读出一个复习单元。 */
+    private LegacySchedule.Unit unitFrom(Cursor cursor) {
+        return new LegacySchedule.Unit(
+            cursor.getString(0),
+            cursor.getString(1),
+            cursor.getString(2),
+            cursor.getString(3),
+            cursor.getInt(4),
+            cursor.getString(5),
+            cursor.getString(6),
+            cursor.getString(7),
+            cursor.getString(8));
     }
 
     /** 写入一条真实复习记录（rating 为 remember 或 forgot）。 */
