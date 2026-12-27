@@ -25,7 +25,13 @@
    - 学习者在脑中回忆后点击「记得」或「不记得」：立刻显示答案并写入一条带真实时间戳的复习记录，然后点「下一题」。
    - 队列完成显示「今日复习完成！」及本次复习数量；可返回主界面。
    - 无内容包、内容包无单元或今日无到期时给出中文空态提示，不会写入任何记录。
-4. 主界面「导出学习状态」：导出文件（`study-app/learning-state@1`）包含 SQLite 中全部真实复习记录、`pack.id`/`pack.version`、`exportedAt`、导入并保留的 `characterErrors`、推进位置 `walkPositions` 与 `settings`。把文件交给现代端导入，现代端会从复习记录重放 FSRS；旧手机的 +4/+1 到期日不会进入现代端调度结果。
+4. 「逐篇推进」：
+   - 作品列表：每篇作品显示上次推进到哪；有位置时按钮是「继续」，没有位置时是「开始」。
+   - 选一篇后按顺序推进：中文按句子，每句依次是句子、注释、翻译；英语按词条。提示与到期复习一致（句子用上一句或标题作者；注释用词与原句；翻译用原句；单词与短语用中文释义）。
+   - 句子的复习记录数是 3 的倍数时，这一次改用译文作提示（与现代端一致，练由意及文）。
+   - 评分只写「记得」与「不记得」，写入带真实时间戳的复习记录；不产生「答错」与错字。
+   - 每次展示新单元时写入推进位置，评分不改变位置；退出后再次进入从上次停留的单元原地继续。
+5. 主界面「导出学习状态」：导出文件（`study-app/learning-state@1`）包含 SQLite 中全部真实复习记录、`pack.id`/`pack.version`、`exportedAt`、导入并保留的 `characterErrors`、推进位置 `walkPositions` 与 `settings`。把文件交给现代端导入，现代端会从复习记录重放 FSRS；旧手机的 +4/+1 到期日不会进入现代端调度结果。
 
 ## 推进位置
 
@@ -35,6 +41,7 @@
 - 导入时同一作品的位置取 `updatedAt` 最新的一条，时间相同取导入方；已存位置更新则保留。
 - 导出时原样写回 `walkPositions`；没有位置时省略该字段。
 - 重新导入内容包会重建 `units`，位置可能失效；逐篇推进入口按回退规则处理（见工单 03）。
+- 逐篇推进每次展示新单元时写入位置（同一作品一行），评分不改变位置；位置解析不到时退到该作品内仍存在且 `updatedAt` 最新的一条，都没有则从第一个单元开始。
 
 内容包导入与同格式导出是工单 14 对 spec Out of Scope 的具体化：legacy 端需要读取内容包、把单元写入 SQLite 并在导出学习状态时带上 `pack.id`/`pack.version` 才能离线复习与交接，因此有意保留，不视为越界功能。
 
@@ -57,9 +64,10 @@ bash legacy-android/build.sh   # aapt2 -> javac -> d8 -> zipalign -> apksigner�
 - SQLite schema 与复习查询/写入语句仅用 SQLite 3.7.11 支持的语法子集（`legacy-android/tests/check_schema.py` 扫描禁止特性并在 Python sqlite3 中执行冒烟）。
 - 现代端解析旧手机导出的复习记录、与主设备状态合并、重放 FSRS 调度：`packages/core/test/legacy-handoff.test.ts` 与 `legacy-android/tests/verify-export.mjs`。
 - 推进位置在旧手机上的保真：导入读下、同一作品取最新、落 `meta` 键值表、导出原样带回；位置经核心库解析、序列化、内容包对齐与多设备合并走一圈不丢（JVM 测试 + `verify-export.mjs`）。
+- 逐篇推进：顺序队列（中文句子、注释、翻译；英语词条）、第 3 次复习改用译文作提示、从上次位置继续、位置失效后的回退、评分不推进位置、位置随导出带回（`LegacyWalkTest`）。
 - APK 构建成功；`apksigner verify --verbose` 显示 v1 与 v2 签名均为 true；`aapt d badging` 显示 `minSdkVersion=19`。
 
 未验证（沙箱缺少 Android 4.4 真机/模拟器与 adb）：
 
-- 在真实 Android 4.4 设备上安装、启动与触摸交互（导入文件选择器、ReviewActivity 的点击与列表滚动、导出文件分享面板）。
+- 在真实 Android 4.4 设备上安装、启动与触摸交互（导入文件选择器、ReviewActivity 的点击与列表滚动、WalkActivity 的作品列表与推进流程、导出文件分享面板）。
 - 真实设备的本地时区/时钟漂移表现（仅验证 UTC ISO 8601 生成与读取；设备时钟校正由现代端导入时提示）。

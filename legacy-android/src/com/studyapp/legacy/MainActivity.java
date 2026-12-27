@@ -83,6 +83,11 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(MainActivity.this, ReviewActivity.class));
             }
         });
+        addButton(layout, "逐篇推进", new View.OnClickListener() {
+            public void onClick(View view) {
+                startActivity(new Intent(MainActivity.this, WalkActivity.class));
+            }
+        });
         addButton(layout, "导出学习状态", new View.OnClickListener() {
             public void onClick(View view) {
                 exportState();

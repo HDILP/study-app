@@ -19,6 +19,7 @@ public final class TestMain {
         failures += LegacyScheduleTest.run();
         failures += ReviewCardTest.run();
         failures += LegacyReviewExportTest.run(vectorsDir, outDir);
+        failures += LegacyWalkTest.run(vectorsDir);
         failures += WalkPositionRoundTripTest.run();
         if (failures > 0) {
             System.out.println("FAILURES: " + failures);
