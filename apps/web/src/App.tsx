@@ -10,6 +10,7 @@ import {
   type Rating,
 } from "@study-app/core";
 import { CharacterErrorsPage } from "./CharacterErrorsPage";
+import { ScenePreview, readScenePreview } from "./scene/ScenePreview";
 import { toggleCharacterError } from "./characterErrors";
 import { DueReview } from "./DueReview";
 import { ImportPanel, type ImportResult } from "./ImportPanel";
@@ -56,6 +57,20 @@ function downloadJson(fileName: string, content: string) {
 }
 
 export default function App() {
+  const preview = readScenePreview(typeof window === "undefined" ? "" : window.location.search);
+  if (preview) {
+    return (
+      <ScenePreview
+        initial={preview.initial}
+        quality={preview.quality}
+        forceFallback={preview.forceFallback}
+      />
+    );
+  }
+  return <AppShell />;
+}
+
+function AppShell() {
   const [pack, setPack] = useState<ContentPack | null>(() => loadContentPack());
   const [state, setState] = useState<LearningState>(() => loadLearningState());
   const stateRef = useRef(state);
