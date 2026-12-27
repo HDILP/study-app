@@ -215,6 +215,21 @@ public final class LegacyWalk {
         }
     }
 
+    /** 某个作品的复习单元（按 sort_order、unit_id）；不修改入参。 */
+    public static List<LegacySchedule.Unit> unitsOfWork(
+            List<LegacySchedule.Unit> units, String workId) {
+        List<LegacySchedule.Unit> result = new ArrayList<LegacySchedule.Unit>();
+        if (units == null || workId == null) {
+            return result;
+        }
+        for (int i = 0; i < units.size(); i++) {
+            if (workId.equals(units.get(i).workId)) {
+                result.add(units.get(i));
+            }
+        }
+        return ordered(result);
+    }
+
     /** 按 sort_order、unit_id 排序（与 units 表的查询顺序一致），不修改入参。 */
     private static List<LegacySchedule.Unit> ordered(List<LegacySchedule.Unit> units) {
         List<LegacySchedule.Unit> result = new ArrayList<LegacySchedule.Unit>();

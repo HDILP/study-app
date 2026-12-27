@@ -12,6 +12,7 @@ import com.studyapp.legacy.core.LearningStateFile;
 import com.studyapp.legacy.core.LearningStateFile.CharacterError;
 import com.studyapp.legacy.core.LearningStateFile.WalkPosition;
 import com.studyapp.legacy.core.LegacySchedule;
+import com.studyapp.legacy.core.LegacyWork;
 import com.studyapp.legacy.core.ResolvedUnit;
 import com.studyapp.legacy.core.Schema;
 import com.studyapp.legacy.core.WalkPositionStore;
@@ -377,15 +378,15 @@ public class LegacyDatabase extends SQLiteOpenHelper {
     }
 
     /** 作品列表（按 sort_order）。 */
-    public List<WorkRow> listWorks() {
+    public List<LegacyWork> listWorks() {
         SQLiteDatabase db = getReadableDatabase();
         Cursor cursor = db.rawQuery(
             "SELECT work_id, title, author, book_name, unit_name, sort_order FROM works ORDER BY sort_order",
             null);
-        List<WorkRow> works = new ArrayList<WorkRow>();
+        List<LegacyWork> works = new ArrayList<LegacyWork>();
         try {
             while (cursor.moveToNext()) {
-                works.add(new WorkRow(
+                works.add(new LegacyWork(
                     cursor.getString(0),
                     cursor.getString(1),
                     cursor.getString(2),
@@ -424,25 +425,6 @@ public class LegacyDatabase extends SQLiteOpenHelper {
             cursor.close();
         }
         return units;
-    }
-
-    /** 作品列表的一行。 */
-    public static final class WorkRow {
-        public final String workId;
-        public final String title;
-        public final String author;
-        public final String bookName;
-        public final String unitName;
-        public final int sortOrder;
-
-        WorkRow(String workId, String title, String author, String bookName, String unitName, int sortOrder) {
-            this.workId = workId;
-            this.title = title;
-            this.author = author;
-            this.bookName = bookName;
-            this.unitName = unitName;
-            this.sortOrder = sortOrder;
-        }
     }
 
     /** 写入一条真实复习记录（rating 为 remember 或 forgot）。 */
