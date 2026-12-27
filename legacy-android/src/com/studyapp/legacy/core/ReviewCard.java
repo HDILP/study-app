@@ -32,24 +32,24 @@ public final class ReviewCard {
         String answer = unit.answer == null ? "" : unit.answer;
         String hint = unit.hint == null ? "" : unit.hint;
 
-        if ("sentence".equals(kind)) {
+        if (LegacySchedule.KIND_SENTENCE.equals(kind)) {
             // 句子单元的 prompt 就是答案本身；提示只能用上一句或标题作者（存在 hint）。
             if (translationCue != null && translationCue.trim().length() > 0) {
                 return new ReviewCard(unit, "译文提示", translationCue, "原句", answer, Cloze.mask(answer));
             }
             return new ReviewCard(unit, "提示", hint, "原句", answer, Cloze.mask(answer));
         }
-        if ("annotation".equals(kind)) {
+        if (LegacySchedule.KIND_ANNOTATION.equals(kind)) {
             String cue = hint.length() == 0 ? prompt : prompt + "\n" + hint;
             return new ReviewCard(unit, "注释提示", cue, "释义", answer, Cloze.mask(answer));
         }
-        if ("translation".equals(kind)) {
+        if (LegacySchedule.KIND_TRANSLATION.equals(kind)) {
             String cue = hint.length() == 0 ? prompt : hint;
             return new ReviewCard(unit, "原句", cue, "白话译文", answer, Cloze.mask(answer));
         }
-        if ("word".equals(kind) || "phrase".equals(kind)) {
+        if (LegacySchedule.KIND_WORD.equals(kind) || LegacySchedule.KIND_PHRASE.equals(kind)) {
             // 提示中文释义（可附音标/词性），回忆英文词条；英文答案用半角下划线整词挖空。
-            String label = "word".equals(kind) ? "单词" : "短语";
+            String label = LegacySchedule.KIND_WORD.equals(kind) ? "单词" : "短语";
             String cue = hint.length() == 0 ? prompt : prompt + "\n" + hint;
             return new ReviewCard(unit, label, cue, label, answer, Cloze.maskEnglish(answer));
         }

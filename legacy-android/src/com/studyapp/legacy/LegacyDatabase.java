@@ -12,6 +12,7 @@ import com.studyapp.legacy.core.LearningStateFile;
 import com.studyapp.legacy.core.LearningStateFile.CharacterError;
 import com.studyapp.legacy.core.LearningStateFile.WalkPosition;
 import com.studyapp.legacy.core.LegacySchedule;
+import com.studyapp.legacy.core.LegacyWork;
 import com.studyapp.legacy.core.ResolvedUnit;
 import com.studyapp.legacy.core.Schema;
 import com.studyapp.legacy.core.WalkPositionStore;
@@ -240,27 +241,6 @@ public class LegacyDatabase extends SQLiteOpenHelper {
         }
     }
 
-    public String getWorksSummaryText() {
-        SQLiteDatabase db = getReadableDatabase();
-        Cursor cursor = db.rawQuery(
-            "SELECT title, author, kind, book_name, unit_name FROM works ORDER BY sort_order",
-            null);
-        StringBuilder builder = new StringBuilder();
-        try {
-            while (cursor.moveToNext()) {
-                if (builder.length() > 0) {
-                    builder.append('\n');
-                }
-                builder.append("• ").append(cursor.getString(0))
-                    .append(" — ").append(cursor.getString(1))
-                    .append("（").append(cursor.getString(2)).append("）\n  ")
-                    .append(cursor.getString(3)).append(" / ").append(cursor.getString(4));
-            }
-        } finally {
-            cursor.close();
-        }
-        return builder.toString();
-    }
 
     public List<LearningStateFile.Review> listReviews() {
         SQLiteDatabase db = getReadableDatabase();
@@ -359,16 +339,7 @@ public class LegacyDatabase extends SQLiteOpenHelper {
         List<LegacySchedule.Unit> units = new ArrayList<LegacySchedule.Unit>();
         try {
             while (cursor.moveToNext()) {
-                units.add(new LegacySchedule.Unit(
-                    cursor.getString(0),
-                    cursor.getString(1),
-                    cursor.getString(2),
-                    cursor.getString(3),
-                    cursor.getInt(4),
-                    cursor.getString(5),
-                    cursor.getString(6),
-                    cursor.getString(7),
-                    cursor.getString(8)));
+                units.add(unitFrom(cursor));
             }
         } finally {
             cursor.close();
@@ -377,26 +348,31 @@ public class LegacyDatabase extends SQLiteOpenHelper {
     }
 
     /** 作品列表（按 sort_order）。 */
-    public List<WorkRow> listWorks() {
+    public List<LegacyWork> listWorks() {
         SQLiteDatabase db = getReadableDatabase();
         Cursor cursor = db.rawQuery(
             "SELECT work_id, title, author, book_name, unit_name, sort_order FROM works ORDER BY sort_order",
             null);
-        List<WorkRow> works = new ArrayList<WorkRow>();
+        List<LegacyWork> works = new ArrayList<LegacyWork>();
         try {
             while (cursor.moveToNext()) {
-                works.add(new WorkRow(
-                    cursor.getString(0),
-                    cursor.getString(1),
-                    cursor.getString(2),
-                    cursor.getString(3),
-                    cursor.getString(4),
-                    cursor.getInt(5)));
+                works.add(workFrom(cursor));
             }
         } finally {
             cursor.close();
         }
         return works;
+    }
+
+    /** 从游标读出一篇作品。 */
+    private LegacyWork workFrom(Cursor cursor) {
+        return new LegacyWork(
+            cursor.getString(0),
+            cursor.getString(1),
+            cursor.getString(2),
+            cursor.getString(3),
+            cursor.getString(4),
+            cursor.getInt(5));
     }
 
     /** 某篇作品的复习单元（按 sort_order、unit_id）。 */
@@ -409,16 +385,7 @@ public class LegacyDatabase extends SQLiteOpenHelper {
         List<LegacySchedule.Unit> units = new ArrayList<LegacySchedule.Unit>();
         try {
             while (cursor.moveToNext()) {
-                units.add(new LegacySchedule.Unit(
-                    cursor.getString(0),
-                    cursor.getString(1),
-                    cursor.getString(2),
-                    cursor.getString(3),
-                    cursor.getInt(4),
-                    cursor.getString(5),
-                    cursor.getString(6),
-                    cursor.getString(7),
-                    cursor.getString(8)));
+                units.add(unitFrom(cursor));
             }
         } finally {
             cursor.close();
@@ -426,23 +393,18 @@ public class LegacyDatabase extends SQLiteOpenHelper {
         return units;
     }
 
-    /** 作品列表的一行。 */
-    public static final class WorkRow {
-        public final String workId;
-        public final String title;
-        public final String author;
-        public final String bookName;
-        public final String unitName;
-        public final int sortOrder;
-
-        WorkRow(String workId, String title, String author, String bookName, String unitName, int sortOrder) {
-            this.workId = workId;
-            this.title = title;
-            this.author = author;
-            this.bookName = bookName;
-            this.unitName = unitName;
-            this.sortOrder = sortOrder;
-        }
+    /** 从游标读出一个复习单元。 */
+    private LegacySchedule.Unit unitFrom(Cursor cursor) {
+        return new LegacySchedule.Unit(
+            cursor.getString(0),
+            cursor.getString(1),
+            cursor.getString(2),
+            cursor.getString(3),
+            cursor.getInt(4),
+            cursor.getString(5),
+            cursor.getString(6),
+            cursor.getString(7),
+            cursor.getString(8));
     }
 
     /** 写入一条真实复习记录（rating 为 remember 或 forgot）。 */

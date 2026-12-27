@@ -15,7 +15,7 @@ Issues and specs are tracked as local markdown files under `.scratch/`. See `doc
 
 ### Triage labels
 
-The five canonical triage roles are used verbatim: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+The five canonical triage roles are used verbatim: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. A ticket that is implemented and merged into the integration branch records `done`. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 

@@ -14,8 +14,8 @@ public final class ExportRoundTripTest {
     public static int run(String vectorsDir, final String outDir) throws Exception {
         int failures = 0;
         final Object root = Json.parse(TestSupport.readText(vectorsDir + "/content-pack.json"));
-        final Map<String, Object> extended = findCase(root, "content-pack/valid/extended-chinese-english");
-        final Map<String, Object> minimal = findCase(root, "content-pack/valid/legacy-minimal");
+        final Map<String, Object> extended = TestSupport.findCase(root, "content-pack/valid/extended-chinese-english");
+        final Map<String, Object> minimal = TestSupport.findCase(root, "content-pack/valid/legacy-minimal");
 
         failures += TestSupport.run("内容包导出 round-trip 同格式且可再解析", new TestSupport.Case() {
             public void run() throws Exception {

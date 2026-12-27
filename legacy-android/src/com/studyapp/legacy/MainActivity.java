@@ -14,6 +14,8 @@ import android.widget.TextView;
 import com.studyapp.legacy.core.ContentPack;
 import com.studyapp.legacy.core.ISO8601;
 import com.studyapp.legacy.core.LearningStateFile;
+import com.studyapp.legacy.core.LegacyMainView;
+import com.studyapp.legacy.core.LegacySchedule;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -26,15 +28,19 @@ import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 
-/** legacy 端主界面：导入/导出内容包与学习状态、查看统计、进入复习。 */
+/**
+ * legacy 端主界面：分三层——今天到期、逐篇推进、内容与数据。
+ *
+ * 主入口用按钮，低频操作用文字行，层级由布局自己表达。
+ * 没有内容包时只留导入入口，其余不占位。
+ */
 public class MainActivity extends Activity {
     private static final int REQ_IMPORT_PACK = 1001;
     private static final int REQ_IMPORT_STATE = 1002;
 
     private LegacyDatabase db;
-    private TextView summaryView;
-    private TextView worksView;
-    private TextView messageView;
+    private LinearLayout container;
+    private String messageText = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -42,117 +48,150 @@ public class MainActivity extends Activity {
         db = new LegacyDatabase(this);
 
         ScrollView scroll = new ScrollView(this);
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        int padding = dp(16);
-        layout.setPadding(padding, padding, padding, padding);
-        scroll.addView(layout);
-
-        TextView heading = new TextView(this);
-        heading.setText("复习应用（Android 4.4 旧版）");
-        heading.setTextSize(22);
-        layout.addView(heading);
-
-        TextView description = new TextView(this);
-        description.setText("导入主设备导出的内容包与学习状态，在本机复习后再导出学习状态合并回主设备。");
-        description.setTextSize(14);
-        description.setPadding(0, dp(6), 0, dp(10));
-        layout.addView(description);
-
-        summaryView = new TextView(this);
-        summaryView.setTextSize(15);
-        layout.addView(summaryView);
-
-        worksView = new TextView(this);
-        worksView.setTextSize(14);
-        worksView.setPadding(0, dp(8), 0, dp(8));
-        layout.addView(worksView);
-
-        addButton(layout, "导入内容包", new View.OnClickListener() {
-            public void onClick(View view) {
-                pickFile(REQ_IMPORT_PACK);
-            }
-        });
-        addButton(layout, "导入学习状态", new View.OnClickListener() {
-            public void onClick(View view) {
-                pickFile(REQ_IMPORT_STATE);
-            }
-        });
-        addButton(layout, "开始复习", new View.OnClickListener() {
-            public void onClick(View view) {
-                startActivity(new Intent(MainActivity.this, ReviewActivity.class));
-            }
-        });
-        addButton(layout, "逐篇推进", new View.OnClickListener() {
-            public void onClick(View view) {
-                startActivity(new Intent(MainActivity.this, WalkActivity.class));
-            }
-        });
-        addButton(layout, "导出学习状态", new View.OnClickListener() {
-            public void onClick(View view) {
-                exportState();
-            }
-        });
-        addButton(layout, "导出内容包", new View.OnClickListener() {
-            public void onClick(View view) {
-                exportPack();
-            }
-        });
-
-        messageView = new TextView(this);
-        messageView.setTextSize(14);
-        messageView.setPadding(0, dp(12), 0, 0);
-        layout.addView(messageView);
-
+        container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int padding = LegacyUi.dp(this, 16);
+        container.setPadding(padding, padding, padding, padding);
+        scroll.addView(container);
         setContentView(scroll);
-        refreshSummary();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        refreshSummary();
+        refresh();
     }
 
-    private void addButton(LinearLayout parent, String label, View.OnClickListener listener) {
+    /** 按「今天 / 逐篇推进 / 内容与数据」三层重排主界面。 */
+    private void refresh() {
+        container.removeAllViews();
+
+        TextView heading = new TextView(this);
+        heading.setText("复习");
+        heading.setTextSize(22);
+        container.addView(heading);
+
+        boolean hasPack = db.getMetaValue("pack.id") != null;
+        if (hasPack) {
+            addText(nullToEmpty(db.getMetaValue("pack.name")) + " "
+                + nullToEmpty(db.getMetaValue("pack.version")), 13);
+            addText("作品 " + db.countRows("works") + " 个 · 复习单元 " + db.countRows("units") + " 个", 13);
+        }
+
+        int due = 0;
+        if (hasPack) {
+            due = LegacyMainView.dueCount(
+                db.listReviewUnits(), db.listReviews(), System.currentTimeMillis());
+        }
+        List<LegacyMainView.Section> sections = LegacyMainView.layout(hasPack, due);
+        for (int i = 0; i < sections.size(); i++) {
+            LegacyMainView.Section section = sections.get(i);
+            addSection(section.label);
+            if (section.worksList) {
+                renderWorks();
+                continue;
+            }
+            for (int j = 0; j < section.entries.size(); j++) {
+                renderEntry(section.entries.get(j));
+            }
+        }
+
+        if (messageText.length() > 0) {
+            addText(messageText, 14);
+        }
+    }
+
+    /** 逐篇推进这组的内容：作品列表，每篇显示上次推进到哪。 */
+    private void renderWorks() {
+        if (db.listWorks().isEmpty()) {
+            addText(LegacyMainView.noWorksState(), 15);
+            return;
+        }
+        WalkWorksView.build(this, db, container, new WalkWorksView.OnWorkSelected() {
+            public void onWorkSelected(String workId) {
+                startActivity(WalkActivity.intent(MainActivity.this, workId));
+            }
+        });
+    }
+
+    /** 按角色渲染一项：主入口是按钮，低频操作是文字行，实情是普通文字。 */
+    private void renderEntry(LegacyMainView.Entry entry) {
+        if (entry.kind == LegacyMainView.EntryKind.TEXT) {
+            addText(entry.text, 15);
+            return;
+        }
+        if (entry.kind == LegacyMainView.EntryKind.PRIMARY) {
+            addPrimaryButton(entry.text);
+            return;
+        }
+        addSecondaryAction(entry.text, entry.action);
+    }
+
+    private void addPrimaryButton(String label) {
         Button button = new Button(this);
         button.setText(label);
         button.setAllCaps(false);
-        button.setOnClickListener(listener);
+        button.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View view) {
+                startActivity(new Intent(MainActivity.this, ReviewActivity.class));
+            }
+        });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.topMargin = dp(8);
-        parent.addView(button, params);
+        params.topMargin = LegacyUi.dp(this, 8);
+        container.addView(button, params);
     }
 
-    private int dp(int value) {
-        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    /** 低频操作：文字行，不用按钮抢主入口的视线。 */
+    private void addSecondaryAction(String label, final LegacyMainView.Action action) {
+        TextView view = new TextView(this);
+        view.setText(label);
+        view.setTextSize(16);
+        view.setPadding(0, LegacyUi.dp(this, 14), 0, LegacyUi.dp(this, 2));
+        view.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View view) {
+                runAction(action);
+            }
+        });
+        container.addView(view);
     }
 
-    private void refreshSummary() {
-        String packId = db.getMetaValue("pack.id");
-        StringBuilder builder = new StringBuilder();
-        if (packId == null) {
-            builder.append("尚未导入内容包。\n请点击「导入内容包」选择 study-app/pack@1 JSON 文件。");
-            worksView.setText("");
-        } else {
-            builder.append("内容包：").append(nullToEmpty(db.getMetaValue("pack.name"))).append("\n");
-            builder.append("版本：").append(nullToEmpty(db.getMetaValue("pack.version"))).append("\n");
-            builder.append("许可：").append(nullToEmpty(db.getMetaValue("pack.license"))).append("\n");
-            builder.append("内容包 ID：").append(packId).append("\n");
-            builder.append("作品数量：").append(db.countRows("works")).append("\n");
-            builder.append("复习单元数量：").append(db.countRows("units")).append("\n");
-            builder.append("复习记录数量：").append(db.countRows("reviews")).append("\n");
-            builder.append("错字记录数量：").append(db.countRows("character_errors")).append("\n");
-            String worksText = db.getWorksSummaryText();
-            worksView.setText(worksText.length() == 0 ? "（内容包暂无作品）" : "作品列表：\n" + worksText);
+    private void runAction(LegacyMainView.Action action) {
+        if (action == null) {
+            return;
         }
-        builder.append("\n导出目录：\n").append(exportDir().getAbsolutePath());
-        summaryView.setText(builder.toString());
+        switch (action) {
+            case IMPORT_PACK:
+                pickFile(REQ_IMPORT_PACK);
+                break;
+            case IMPORT_STATE:
+                pickFile(REQ_IMPORT_STATE);
+                break;
+            case EXPORT_STATE:
+                exportState();
+                break;
+            case EXPORT_PACK:
+                exportPack();
+                break;
+            default:
+                break;
+        }
     }
 
-    private String nullToEmpty(String value) {
-        return value == null ? "" : value;
+    private void addSection(String label) {
+        TextView section = new TextView(this);
+        section.setText(label);
+        section.setTextSize(13);
+        section.setPadding(0, LegacyUi.dp(this, 20), 0, LegacyUi.dp(this, 4));
+        container.addView(section);
+    }
+
+    private void addText(String text, int size) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextSize(size);
+        view.setPadding(0, LegacyUi.dp(this, 2), 0, LegacyUi.dp(this, 2));
+        container.addView(view);
     }
 
     private void pickFile(int requestCode) {
@@ -168,7 +207,8 @@ public class MainActivity extends Activity {
             try {
                 startActivityForResult(fallback, requestCode);
             } catch (ActivityNotFoundException fallbackMissing) {
-                messageView.setText("打开文件选择器失败：当前设备没有可用的文件选择器。");
+                messageText = "打开文件选择器失败：当前设备没有可用的文件选择器。";
+                refresh();
             }
         }
     }
@@ -192,8 +232,8 @@ public class MainActivity extends Activity {
                             + "作品 " + db.countRows("works") + " 个，复习单元 " + db.countRows("units") + " 个。";
                         runOnUiThread(new Runnable() {
                             public void run() {
-                                refreshSummary();
-                                messageView.setText(message);
+                                messageText = message;
+                                refresh();
                             }
                         });
                     } else {
@@ -207,8 +247,8 @@ public class MainActivity extends Activity {
                             + (file.settings != null ? "，含学习者设置。" : "。");
                         runOnUiThread(new Runnable() {
                             public void run() {
-                                refreshSummary();
-                                messageView.setText(message);
+                                messageText = message;
+                                refresh();
                             }
                         });
                     }
@@ -216,7 +256,8 @@ public class MainActivity extends Activity {
                     final String prefix = kind == REQ_IMPORT_PACK ? "导入内容包失败：" : "导入学习状态失败：";
                     runOnUiThread(new Runnable() {
                         public void run() {
-                            messageView.setText(prefix + messageOf(error));
+                            messageText = prefix + messageOf(error);
+                            refresh();
                         }
                     });
                 }
@@ -226,7 +267,8 @@ public class MainActivity extends Activity {
 
     private void exportState() {
         if (db.getMetaValue("pack.id") == null) {
-            messageView.setText("导出学习状态失败：请先导入内容包，再导出学习状态。");
+            messageText = "导出学习状态失败：请先导入内容包，再导出学习状态。";
+            refresh();
             return;
         }
         runAsync(new Runnable() {
@@ -256,17 +298,18 @@ public class MainActivity extends Activity {
                     final int positionCount = positions.size();
                     runOnUiThread(new Runnable() {
                         public void run() {
-                            refreshSummary();
-                            messageView.setText("已导出学习状态到：\n" + file.getAbsolutePath()
+                            messageText = "已导出学习状态到：\n" + file.getAbsolutePath()
                                 + "\n复习记录 " + reviewCount + " 条，错字 " + errorCount + " 条，推进位置 "
-                                + positionCount + " 条。");
+                                + positionCount + " 条。";
+                            refresh();
                             shareFile(file, "application/json", "分享学习状态文件");
                         }
                     });
                 } catch (final Exception error) {
                     runOnUiThread(new Runnable() {
                         public void run() {
-                            messageView.setText("导出学习状态失败：" + messageOf(error));
+                            messageText = "导出学习状态失败：" + messageOf(error);
+                            refresh();
                         }
                     });
                 }
@@ -277,7 +320,8 @@ public class MainActivity extends Activity {
     private void exportPack() {
         final String stored = db.getPackJson();
         if (stored == null) {
-            messageView.setText("导出内容包失败：尚未导入内容包。");
+            messageText = "导出内容包失败：尚未导入内容包。";
+            refresh();
             return;
         }
         runAsync(new Runnable() {
@@ -290,15 +334,16 @@ public class MainActivity extends Activity {
                     writeText(file, text);
                     runOnUiThread(new Runnable() {
                         public void run() {
-                            refreshSummary();
-                            messageView.setText("已导出内容包到：\n" + file.getAbsolutePath());
+                            messageText = "已导出内容包到：\n" + file.getAbsolutePath();
+                            refresh();
                             shareFile(file, "application/json", "分享内容包文件");
                         }
                     });
                 } catch (final Exception error) {
                     runOnUiThread(new Runnable() {
                         public void run() {
-                            messageView.setText("导出内容包失败：" + messageOf(error));
+                            messageText = "导出内容包失败：" + messageOf(error);
+                            refresh();
                         }
                     });
                 }
@@ -314,7 +359,8 @@ public class MainActivity extends Activity {
             send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(Intent.createChooser(send, chooserTitle));
         } catch (Exception error) {
-            messageView.append("\n（无法打开分享面板，请按上面的路径取文件）");
+            messageText = messageText + "\n（无法打开分享面板，请按上面的路径取文件）";
+            refresh();
         }
     }
 
@@ -372,6 +418,10 @@ public class MainActivity extends Activity {
 
     private String sanitize(String value) {
         return value == null ? "unknown" : value.replaceAll("[^a-zA-Z0-9._-]", "_");
+    }
+
+    private String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 
     private String messageOf(Throwable error) {

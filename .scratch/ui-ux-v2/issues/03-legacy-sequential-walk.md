@@ -15,7 +15,7 @@
 
 ## 落地位置
 
-- `legacy-android/src/com/studyapp/legacy/core/LegacyWalk.java`：顺序队列、译文提示、位置解析与回退、推进会话（纯 Java，6 条 JVM 测试）。
+- `legacy-android/src/com/studyapp/legacy/core/LegacyWalk.java`：顺序队列、译文提示、位置解析与回退、推进会话（纯 Java，9 条 JVM 测试）。
 - `legacy-android/src/com/studyapp/legacy/WalkActivity.java`：作品列表（显示每篇作品上次推进到哪）→ 逐个单元推进；展示即写位置，评分只写记得与不记得。
 - `legacy-android/src/com/studyapp/legacy/LegacyDatabase.java`：新增 `listWorks()` 与 `listUnitsForWork()`；位置读写仍走工单 02 的 `saveWalkPosition` / `listWalkPositions`（meta 键值表）。
 - `legacy-android/src/com/studyapp/legacy/core/ReviewCard.java`：新增 `forUnit(unit, translationCue)`，句子在满 3 次复习后改用译文作提示。
@@ -31,7 +31,7 @@
 
 ## 验证
 
-- `bash legacy-android/test.sh`：JVM 测试全绿（新增 6 条：顺序队列、译文提示、从位置继续、位置失效回退、评分不推进位置、位置随导出带回）；schema 子集检查与 CRUD 冒烟通过。
+- `bash legacy-android/test.sh`：JVM 测试全绿（新增 9 条：顺序队列、译文提示、从位置继续、位置失效回退、评分不推进位置、位置随导出带回）；schema 子集检查与 CRUD 冒烟通过。
 - `npm test` / `npm run typecheck` / `npm run conformance`：通过（03 只改 legacy 端，JS 侧无改动）。
 - Android 4.4（API 19）编译与打包：`bash legacy-android/build.sh` 产出 `legacy-app.apk`，v1+v2 签名、`minSdkVersion=19`。
 

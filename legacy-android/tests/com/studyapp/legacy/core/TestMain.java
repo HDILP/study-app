@@ -20,6 +20,7 @@ public final class TestMain {
         failures += ReviewCardTest.run();
         failures += LegacyReviewExportTest.run(vectorsDir, outDir);
         failures += LegacyWalkTest.run(vectorsDir, outDir);
+        failures += LegacyMainViewTest.run();
         failures += WalkPositionRoundTripTest.run();
         if (failures > 0) {
             System.out.println("FAILURES: " + failures);

@@ -1,6 +1,8 @@
 package com.studyapp.legacy;
 
 import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -10,6 +12,7 @@ import android.widget.TextView;
 
 import com.studyapp.legacy.core.ISO8601;
 import com.studyapp.legacy.core.LearningStateFile;
+import com.studyapp.legacy.core.LegacyMainView;
 import com.studyapp.legacy.core.LegacySchedule;
 import com.studyapp.legacy.core.LegacyWalk;
 import com.studyapp.legacy.core.ReviewCard;
@@ -17,13 +20,16 @@ import com.studyapp.legacy.core.ReviewCard;
 import java.util.List;
 
 /**
- * 逐篇推进：先选作品，再按顺序推进复习单元。
+ * 逐篇推进：按顺序推进一篇作品的复习单元。
  *
  * 每次展示新单元时把推进位置写进现有 meta 键值表（不改 schema、不升数据库版本）；
  * 退出后再次进入从上次停留的单元原地继续，单元消失时按回退规则处理。
  * 评分只写「记得」与「不记得」，不产生「答错」与错字。
  */
 public class WalkActivity extends Activity {
+    /** 要推进的作品 id；不传时先显示作品列表。 */
+    public static final String EXTRA_WORK_ID = "workId";
+
     private LegacyDatabase db;
     private LinearLayout container;
 
@@ -43,6 +49,13 @@ public class WalkActivity extends Activity {
     private Button forgotButton;
     private Button nextButton;
 
+    /** 打开某篇作品的推进。 */
+    public static Intent intent(Context context, String workId) {
+        Intent intent = new Intent(context, WalkActivity.class);
+        intent.putExtra(EXTRA_WORK_ID, workId);
+        return intent;
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -51,12 +64,17 @@ public class WalkActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
-        int padding = dp(16);
+        int padding = LegacyUi.dp(this, 16);
         container.setPadding(padding, padding, padding, padding);
         scroll.addView(container);
         setContentView(scroll);
 
-        showWorks();
+        String targetWorkId = getIntent().getStringExtra(EXTRA_WORK_ID);
+        if (targetWorkId == null) {
+            showWorks();
+        } else {
+            startWalk(targetWorkId);
+        }
     }
 
     @Override
@@ -80,7 +98,16 @@ public class WalkActivity extends Activity {
         container.addView(heading);
 
         if (db.getMetaValue("pack.id") == null) {
-            addNote("尚未导入内容包。");
+            addText(LegacyMainView.noPackState(), 15);
+            addButton("返回", new Runnable() {
+                public void run() {
+                    finish();
+                }
+            });
+            return;
+        }
+        if (db.listWorks().isEmpty()) {
+            addText(LegacyMainView.noWorksState(), 15);
             addButton("返回", new Runnable() {
                 public void run() {
                     finish();
@@ -89,48 +116,11 @@ public class WalkActivity extends Activity {
             return;
         }
 
-        List<LegacyDatabase.WorkRow> works = db.listWorks();
-        if (works.isEmpty()) {
-            addNote("内容包中没有作品。");
-            addButton("返回", new Runnable() {
-                public void run() {
-                    finish();
-                }
-            });
-            return;
-        }
-
-        List<LearningStateFile.WalkPosition> positions = db.listWalkPositions();
-        for (int i = 0; i < works.size(); i++) {
-            LegacyDatabase.WorkRow work = works.get(i);
-
-            TextView title = new TextView(this);
-            title.setText(work.title);
-            title.setTextSize(18);
-            title.setPadding(0, dp(12), 0, dp(2));
-            container.addView(title);
-
-            TextView meta = new TextView(this);
-            meta.setText(work.author + "　" + work.bookName + " / " + work.unitName);
-            meta.setTextSize(13);
-            container.addView(meta);
-
-            final String label = positionLabel(work.workId);
-            if (label != null) {
-                TextView position = new TextView(this);
-                position.setText("上次推进到：" + label);
-                position.setTextSize(13);
-                position.setPadding(0, dp(2), 0, dp(4));
-                container.addView(position);
+        WalkWorksView.build(this, db, container, new WalkWorksView.OnWorkSelected() {
+            public void onWorkSelected(String selectedWorkId) {
+                startWalk(selectedWorkId);
             }
-
-            final String targetWorkId = work.workId;
-            addButton(label == null ? "开始" : "继续", new Runnable() {
-                public void run() {
-                    startWalk(targetWorkId);
-                }
-            });
-        }
+        });
 
         addButton("返回", new Runnable() {
             public void run() {
@@ -146,11 +136,14 @@ public class WalkActivity extends Activity {
 
         List<LegacySchedule.Unit> units = db.listUnitsForWork(workId);
         List<LearningStateFile.Review> reviews = db.listReviews();
-        List<LearningStateFile.WalkPosition> positions = positionsOfWork(workId);
+        List<LearningStateFile.WalkPosition> positions =
+            LegacyWalk.positionsForWork(workId, db.listWalkPositions());
         session = LegacyWalk.Session.start(units, reviews, positions);
-        storedPosition = positionFor(session.current(), positions);
+        storedPosition = session.current() == null
+            ? null
+            : LegacyWalk.positionForUnit(session.current().unit.unitId, positions);
         if (session.size() == 0) {
-            addNote("这篇作品还没有复习单元。");
+            addText(LegacyMainView.noUnitsState(), 15);
             addButton("返回作品列表", new Runnable() {
                 public void run() {
                     showWorks();
@@ -171,12 +164,12 @@ public class WalkActivity extends Activity {
 
         progressView = new TextView(this);
         progressView.setTextSize(14);
-        progressView.setPadding(0, dp(6), 0, dp(4));
+        progressView.setPadding(0, LegacyUi.dp(this, 6), 0, LegacyUi.dp(this, 4));
         container.addView(progressView);
 
         statusView = new TextView(this);
         statusView.setTextSize(15);
-        statusView.setPadding(0, dp(4), 0, dp(8));
+        statusView.setPadding(0, LegacyUi.dp(this, 4), 0, LegacyUi.dp(this, 8));
         container.addView(statusView);
 
         cueLabelView = new TextView(this);
@@ -185,7 +178,7 @@ public class WalkActivity extends Activity {
 
         cueTextView = new TextView(this);
         cueTextView.setTextSize(17);
-        cueTextView.setPadding(0, dp(4), 0, dp(12));
+        cueTextView.setPadding(0, LegacyUi.dp(this, 4), 0, LegacyUi.dp(this, 12));
         container.addView(cueTextView);
 
         answerLabelView = new TextView(this);
@@ -194,7 +187,7 @@ public class WalkActivity extends Activity {
 
         answerView = new TextView(this);
         answerView.setTextSize(20);
-        answerView.setPadding(0, dp(4), 0, dp(12));
+        answerView.setPadding(0, LegacyUi.dp(this, 4), 0, LegacyUi.dp(this, 12));
         container.addView(answerView);
 
         ratingRow = new LinearLayout(this);
@@ -231,7 +224,7 @@ public class WalkActivity extends Activity {
         });
         LinearLayout.LayoutParams nextParams = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        nextParams.topMargin = dp(8);
+        nextParams.topMargin = LegacyUi.dp(this, 8);
         container.addView(nextButton, nextParams);
 
         addButton("返回作品列表", new Runnable() {
@@ -274,7 +267,8 @@ public class WalkActivity extends Activity {
             return;
         }
         ReviewCard card = ReviewCard.forUnit(step.unit, step.translationCue);
-        LearningStateFile.Review review = session.rate(rating, ISO8601.toIso(System.currentTimeMillis()));
+        LearningStateFile.Review review =
+            session.reviewToWrite(rating, ISO8601.toIso(System.currentTimeMillis()));
         if (review == null) {
             return;
         }
@@ -294,15 +288,15 @@ public class WalkActivity extends Activity {
         nextButton.setText(session.hasNext() ? "下一个" : "完成本篇");
     }
 
-    /** 翻到下一个单元：位置随之推进。 */
+    /** 翻到下一个单元：位置随之推进；本篇完成就回主界面。 */
     private void goNext() {
         if (session == null) {
-            showWorks();
+            finish();
             return;
         }
         LegacyWalk.Step step = session.next();
         if (step == null) {
-            showWorks();
+            finish();
             return;
         }
         statusView.setText("");
@@ -320,51 +314,18 @@ public class WalkActivity extends Activity {
         String updatedAt = ISO8601.toIso(System.currentTimeMillis());
         try {
             db.saveWalkPosition(workId, step.unit.unitId, updatedAt);
-            storedPosition = session.position(updatedAt);
+            storedPosition = session.positionToWrite(updatedAt);
         } catch (RuntimeException error) {
             statusView.setText("写入推进位置失败：" + messageOf(error));
         }
     }
 
-    /** 作品列表里「上次推进到」的一句话说明；没有可用位置时返回 null。 */
-    private String positionLabel(String targetWorkId) {
-        return LegacyWalk.startLabel(db.listUnitsForWork(targetWorkId), positionsOfWork(targetWorkId));
-    }
-
-    /** 位置里指向当前展示单元的那一条。 */
-    private LearningStateFile.WalkPosition positionFor(
-            LegacyWalk.Step step, List<LearningStateFile.WalkPosition> positions) {
-        if (step == null) {
-            return null;
-        }
-        for (int i = 0; i < positions.size(); i++) {
-            LearningStateFile.WalkPosition position = positions.get(i);
-            if (position != null && step.unit.unitId.equals(position.unitId)) {
-                return position;
-            }
-        }
-        return null;
-    }
-
-    /** 该作品的全部位置。 */
-    private List<LearningStateFile.WalkPosition> positionsOfWork(String targetWorkId) {
-        List<LearningStateFile.WalkPosition> positions = db.listWalkPositions();
-        List<LearningStateFile.WalkPosition> result = new java.util.ArrayList<LearningStateFile.WalkPosition>();
-        for (int i = 0; i < positions.size(); i++) {
-            LearningStateFile.WalkPosition position = positions.get(i);
-            if (position != null && targetWorkId.equals(position.workId)) {
-                result.add(position);
-            }
-        }
-        return result;
-    }
-
-    private void addNote(String text) {
-        TextView note = new TextView(this);
-        note.setText(text);
-        note.setTextSize(15);
-        note.setPadding(0, dp(8), 0, dp(8));
-        container.addView(note);
+    private void addText(String text, int size) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextSize(size);
+        view.setPadding(0, LegacyUi.dp(this, 4), 0, LegacyUi.dp(this, 4));
+        container.addView(view);
     }
 
     private void addButton(String label, final Runnable action) {
@@ -378,15 +339,11 @@ public class WalkActivity extends Activity {
         });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.topMargin = dp(8);
+        params.topMargin = LegacyUi.dp(this, 8);
         container.addView(button, params);
     }
 
     private String messageOf(Throwable error) {
         return error.getMessage() == null ? error.toString() : error.getMessage();
-    }
-
-    private int dp(int value) {
-        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
 }

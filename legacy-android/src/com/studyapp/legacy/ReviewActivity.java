@@ -10,6 +10,7 @@ import android.widget.TextView;
 
 import com.studyapp.legacy.core.ISO8601;
 import com.studyapp.legacy.core.LearningStateFile;
+import com.studyapp.legacy.core.LegacyMainView;
 import com.studyapp.legacy.core.LegacySchedule;
 import com.studyapp.legacy.core.ReviewCard;
 
@@ -149,20 +150,18 @@ public class ReviewActivity extends Activity {
     private void loadQueue() {
         String packId = db.getMetaValue("pack.id");
         if (packId == null) {
-            showEmpty("尚未导入内容包，无法开始复习。",
-                "请返回主界面，点击「导入内容包」先导入 study-app/pack@1 JSON 文件。");
+            showEmpty(LegacyMainView.noPackState());
             return;
         }
         List<LegacySchedule.Unit> units = db.listReviewUnits();
         if (units.isEmpty()) {
-            showEmpty("内容包中没有可复习的单元。", "请返回主界面检查内容包或重新导入。");
+            showEmpty(LegacyMainView.noUnitsState());
             return;
         }
         List<LearningStateFile.Review> reviews = db.listReviews();
         queue = LegacySchedule.selectDue(units, reviews, System.currentTimeMillis());
         if (queue.isEmpty()) {
-            showEmpty("今天没有到期的复习单元。",
-                "所有到期的复习单元都已完成。可以返回主界面，点击「导出学习状态」把记录合并回主设备。");
+            showEmpty(LegacyMainView.noDueState());
             return;
         }
         index = 0;
@@ -170,12 +169,12 @@ public class ReviewActivity extends Activity {
         showCurrent();
     }
 
-    private void showEmpty(String title, String detail) {
+    private void showEmpty(String state) {
         progressView.setText("");
-        statusView.setText(title);
+        statusView.setText(state);
         cueLabelView.setVisibility(View.GONE);
         cueTextView.setVisibility(View.VISIBLE);
-        cueTextView.setText(detail);
+        cueTextView.setText("");
         answerLabelView.setVisibility(View.GONE);
         answerView.setVisibility(View.GONE);
         ratingRow.setVisibility(View.GONE);
@@ -186,13 +185,12 @@ public class ReviewActivity extends Activity {
         LegacySchedule.DueUnit due = queue.get(index);
         ReviewCard card = ReviewCard.forUnit(due.unit);
         progressView.setText("第 " + (index + 1) + " / " + queue.size() + " 题");
-        statusView.setText("看提示在脑中回忆，再选择「记得」或「不记得」。");
+        statusView.setText("");
         cueLabelView.setVisibility(View.VISIBLE);
         cueLabelView.setText(card.cueLabel);
         cueTextView.setVisibility(View.VISIBLE);
-        cueTextView.setText(card.cueText.length() == 0 ? "（无额外提示）" : card.cueText);
-        answerLabelView.setVisibility(View.VISIBLE);
-        answerLabelView.setText("回忆后自评");
+        cueTextView.setText(card.cueText);
+        answerLabelView.setVisibility(View.GONE);
         answerView.setVisibility(View.VISIBLE);
         answerView.setText(card.maskedAnswer);
         ratingRow.setVisibility(View.VISIBLE);
@@ -236,11 +234,10 @@ public class ReviewActivity extends Activity {
 
     private void showCompletion() {
         progressView.setText("");
-        statusView.setText("今日复习完成！");
+        statusView.setText(LegacyMainView.reviewDoneState(completed));
         cueLabelView.setVisibility(View.GONE);
         cueTextView.setVisibility(View.VISIBLE);
-        cueTextView.setText("本次共复习 " + completed + " 个单元。\n"
-            + "请返回主界面，点击「导出学习状态」把复习记录合并回主设备。");
+        cueTextView.setText("");
         answerLabelView.setVisibility(View.GONE);
         answerView.setVisibility(View.GONE);
         ratingRow.setVisibility(View.GONE);
@@ -252,6 +249,6 @@ public class ReviewActivity extends Activity {
     }
 
     private int dp(int value) {
-        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+        return LegacyUi.dp(this, value);
     }
 }

@@ -14,6 +14,13 @@ import java.util.Map;
  * 按到期时间升序、并列按 sort_order 与 unit_id 稳定排序。只读，不修改输入。
  */
 public final class LegacySchedule {
+    /** 复习单元的类型。 */
+    public static final String KIND_SENTENCE = "sentence";
+    public static final String KIND_ANNOTATION = "annotation";
+    public static final String KIND_TRANSLATION = "translation";
+    public static final String KIND_WORD = "word";
+    public static final String KIND_PHRASE = "phrase";
+
     public static final String RATING_REMEMBER = "remember";
     public static final String RATING_FORGOT = "forgot";
     public static final String RATING_WRONG = "wrong";

@@ -77,6 +77,18 @@ public final class TestSupport {
     }
 
     @SuppressWarnings("unchecked")
+    /** 找一致性向量里的一个用例。 */
+    public static Map<String, Object> findCase(Object root, String id) {
+        List<Object> cases = asList(asMap(root).get("cases"));
+        for (int i = 0; i < cases.size(); i++) {
+            Map<String, Object> item = asMap(cases.get(i));
+            if (id.equals(item.get("id"))) {
+                return item;
+            }
+        }
+        throw new AssertionError("找不到向量：" + id);
+    }
+
     public static Map<String, Object> asMap(Object value) {
         return (Map<String, Object>) value;
     }
