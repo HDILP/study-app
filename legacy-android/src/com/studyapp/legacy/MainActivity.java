@@ -16,6 +16,7 @@ import com.studyapp.legacy.core.ISO8601;
 import com.studyapp.legacy.core.LearningStateFile;
 import com.studyapp.legacy.core.LegacyMainView;
 import com.studyapp.legacy.core.LegacySchedule;
+import com.studyapp.legacy.core.LegacyWork;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -23,6 +24,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -79,16 +81,21 @@ public class MainActivity extends Activity {
         }
 
         int due = 0;
+        List<LegacyWork> works = new ArrayList<LegacyWork>();
+        List<LegacySchedule.Unit> units = new ArrayList<LegacySchedule.Unit>();
+        List<LearningStateFile.WalkPosition> positions = new ArrayList<LearningStateFile.WalkPosition>();
         if (hasPack) {
-            due = LegacyMainView.dueCount(
-                db.listReviewUnits(), db.listReviews(), System.currentTimeMillis());
+            units = db.listReviewUnits();
+            positions = db.listWalkPositions();
+            works = db.listWorks();
+            due = LegacyMainView.dueCount(units, db.listReviews(), System.currentTimeMillis());
         }
         List<LegacyMainView.Section> sections = LegacyMainView.layout(hasPack, due);
         for (int i = 0; i < sections.size(); i++) {
             LegacyMainView.Section section = sections.get(i);
             addSection(section.label);
             if (section.worksList) {
-                renderWorks();
+                renderWorks(works, units, positions);
                 continue;
             }
             for (int j = 0; j < section.entries.size(); j++) {
@@ -102,12 +109,11 @@ public class MainActivity extends Activity {
     }
 
     /** 逐篇推进这组的内容：作品列表，每篇显示上次推进到哪。 */
-    private void renderWorks() {
-        if (db.listWorks().isEmpty()) {
-            addText(LegacyMainView.noWorksState(), 15);
-            return;
-        }
-        WalkWorksView.build(this, db, container, new WalkWorksView.OnWorkSelected() {
+    private void renderWorks(
+            List<LegacyWork> works,
+            List<LegacySchedule.Unit> units,
+            List<LearningStateFile.WalkPosition> positions) {
+        WalkWorksView.build(this, container, works, units, positions, new WalkWorksView.OnWorkSelected() {
             public void onWorkSelected(String workId) {
                 startActivity(WalkActivity.intent(MainActivity.this, workId));
             }
@@ -121,19 +127,19 @@ public class MainActivity extends Activity {
             return;
         }
         if (entry.kind == LegacyMainView.EntryKind.PRIMARY) {
-            addPrimaryButton(entry.text);
+            addPrimaryButton(entry.text, entry.action);
             return;
         }
         addSecondaryAction(entry.text, entry.action);
     }
 
-    private void addPrimaryButton(String label) {
+    private void addPrimaryButton(String label, final LegacyMainView.Action action) {
         Button button = new Button(this);
         button.setText(label);
         button.setAllCaps(false);
         button.setOnClickListener(new View.OnClickListener() {
             public void onClick(View view) {
-                startActivity(new Intent(MainActivity.this, ReviewActivity.class));
+                runAction(action);
             }
         });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
@@ -161,6 +167,9 @@ public class MainActivity extends Activity {
             return;
         }
         switch (action) {
+            case REVIEW:
+                startActivity(new Intent(this, ReviewActivity.class));
+                break;
             case IMPORT_PACK:
                 pickFile(REQ_IMPORT_PACK);
                 break;

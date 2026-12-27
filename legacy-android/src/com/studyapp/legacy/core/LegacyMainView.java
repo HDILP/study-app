@@ -70,6 +70,11 @@ public final class LegacyMainView {
         /** 卡片预览：中文前 3 句，英语前 5 个词条。 */
         public final String preview;
 
+        /** 作者与教材单元那一行。 */
+        public String metaLine() {
+            return author + "　" + bookName + " / " + unitName;
+        }
+
         WorkEntry(String workId, String title, String author,
                   String bookName, String unitName, String positionLabel, String preview) {
             this.workId = workId;
@@ -181,10 +186,10 @@ public final class LegacyMainView {
             LegacySchedule.Unit unit = workUnits.get(i);
             if (vocabulary) {
                 if (LegacySchedule.KIND_WORD.equals(unit.kind) || LegacySchedule.KIND_PHRASE.equals(unit.kind)) {
-                    texts.add(shorten(unit.answer, 12));
+                    texts.add(LegacyWalk.shorten(unit.answer, 12));
                 }
             } else if (LegacySchedule.KIND_SENTENCE.equals(unit.kind)) {
-                texts.add(shorten(unit.answer, 12));
+                texts.add(LegacyWalk.shorten(unit.answer, 12));
             }
         }
         StringBuilder builder = new StringBuilder();
@@ -236,13 +241,4 @@ public final class LegacyMainView {
         return "今日复习完成，本次复习 " + reviewedCount + " 个单元。";
     }
 
-    private static String shorten(String text, int max) {
-        if (text == null) {
-            return "";
-        }
-        if (text.length() <= max) {
-            return text;
-        }
-        return text.substring(0, max) + "…";
-    }
 }

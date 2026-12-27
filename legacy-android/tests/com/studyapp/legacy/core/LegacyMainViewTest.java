@@ -96,7 +96,7 @@ public final class LegacyMainViewTest {
             public void run() {
                 List<LegacyWork> works = new ArrayList<LegacyWork>();
                 works.add(new LegacyWork(
-                    WORK, "蜀道难", "李白", "统编版必修上册", "第一单元", 0));
+                    WORK, "蜀道难", "李白", "统编版必修上册", "第一单元"));
 
                 List<LearningStateFile.WalkPosition> positions = new ArrayList<LearningStateFile.WalkPosition>();
                 positions.add(new LearningStateFile.WalkPosition(WORK, S1, "2026-12-20T03:00:00.000Z"));

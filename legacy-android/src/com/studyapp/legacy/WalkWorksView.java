@@ -14,7 +14,7 @@ import java.util.List;
 
 /**
  * 作品列表：每篇作品显示卡片预览与上次推进到哪，并给出进入推进的入口。
- * 主界面与逐篇推进页共用这一份。
+ * 主界面与逐篇推进页共用这一份；数据由调用方取一次传进来。
  */
 final class WalkWorksView {
     /** 选了一篇作品。 */
@@ -26,14 +26,20 @@ final class WalkWorksView {
 
     static void build(
             final Activity activity,
-            LegacyDatabase db,
             LinearLayout container,
+            List<LegacyWork> works,
+            List<LegacySchedule.Unit> units,
+            List<LearningStateFile.WalkPosition> positions,
             final OnWorkSelected listener) {
-        List<LegacyWork> works = db.listWorks();
-        List<LegacySchedule.Unit> units = db.listReviewUnits();
-        List<LearningStateFile.WalkPosition> positions = db.listWalkPositions();
-        List<LegacyMainView.WorkEntry> entries = LegacyMainView.works(works, units, positions);
+        if (works == null || works.isEmpty()) {
+            TextView empty = new TextView(activity);
+            empty.setText(LegacyMainView.noWorksState());
+            empty.setTextSize(15);
+            container.addView(empty);
+            return;
+        }
 
+        List<LegacyMainView.WorkEntry> entries = LegacyMainView.works(works, units, positions);
         for (int i = 0; i < entries.size(); i++) {
             final LegacyMainView.WorkEntry entry = entries.get(i);
 
@@ -44,7 +50,7 @@ final class WalkWorksView {
             container.addView(title);
 
             TextView meta = new TextView(activity);
-            meta.setText(entry.author + "　" + entry.bookName + " / " + entry.unitName);
+            meta.setText(entry.metaLine());
             meta.setTextSize(13);
             container.addView(meta);
 

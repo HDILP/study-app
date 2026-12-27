@@ -106,21 +106,17 @@ public class WalkActivity extends Activity {
             });
             return;
         }
-        if (db.listWorks().isEmpty()) {
-            addText(LegacyMainView.noWorksState(), 15);
-            addButton("返回", new Runnable() {
-                public void run() {
-                    finish();
+        WalkWorksView.build(
+            this,
+            container,
+            db.listWorks(),
+            db.listReviewUnits(),
+            db.listWalkPositions(),
+            new WalkWorksView.OnWorkSelected() {
+                public void onWorkSelected(String selectedWorkId) {
+                    startWalk(selectedWorkId);
                 }
             });
-            return;
-        }
-
-        WalkWorksView.build(this, db, container, new WalkWorksView.OnWorkSelected() {
-            public void onWorkSelected(String selectedWorkId) {
-                startWalk(selectedWorkId);
-            }
-        });
 
         addButton("返回", new Runnable() {
             public void run() {

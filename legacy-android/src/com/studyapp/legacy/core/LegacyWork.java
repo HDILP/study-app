@@ -7,16 +7,14 @@ public final class LegacyWork {
     public final String author;
     public final String bookName;
     public final String unitName;
-    public final int sortOrder;
 
     public LegacyWork(
             String workId, String title, String author,
-            String bookName, String unitName, int sortOrder) {
+            String bookName, String unitName) {
         this.workId = workId;
         this.title = title;
         this.author = author;
         this.bookName = bookName;
         this.unitName = unitName;
-        this.sortOrder = sortOrder;
     }
 }
