@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import {
+  buildReviewQueue,
+  createEmptyState,
   getUnitSchedule,
   importContentPack,
   mergeLearningStates,
@@ -127,6 +129,26 @@ assert(
     mergedWithOlderPosition.walkPositions.length === 1 &&
     mergedWithOlderPosition.walkPositions[0].unitId === legacyPosition.unitId,
   "合并时保留时间戳更新的旧手机位置",
+);
+
+// legacy 端算出的逐篇推进顺序，与现代端在同一份向量上对拍。
+const vectorsText = readFileSync(
+  new URL("../../conformance/vectors/content-pack.json", import.meta.url),
+  "utf8",
+);
+const vectors = JSON.parse(vectorsText);
+const extendedCase = vectors.cases.find(
+  (item) => item.id === "content-pack/valid/extended-chinese-english",
+);
+const vectorPack = importContentPack(JSON.stringify(extendedCase.input.pack));
+const legacyWalk = JSON.parse(readFileSync(join(dir, "legacy-walk-order.json"), "utf8"));
+const modernWalk = buildReviewQueue(vectorPack, createEmptyState(), { workId: legacyWalk.workId });
+assert(
+  isDeepStrictEqual(
+    modernWalk.items.map((item) => item.unitId),
+    legacyWalk.unitIds,
+  ),
+  "legacy 与现代端的逐篇推进顺序一致",
 );
 
 // legacy 复习闭环导出的学习状态（固定规则 + 真实时间戳）交给现代端导入与重放。

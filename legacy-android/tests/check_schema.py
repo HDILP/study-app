@@ -136,6 +136,13 @@ def main():
     cur.execute("UPDATE meta SET value = ? WHERE key = ?", (position_value, position_key))
     row = cur.execute("SELECT value FROM meta WHERE key = ?", (position_key,)).fetchone()
     assert row[0] == position_value, row
+    # 重新导入内容包只清 pack.* 的 meta 键，推进位置必须留下：位置回退规则靠它。
+    cur.execute(
+        "DELETE FROM meta WHERE key IN ('pack.id', 'pack.name', 'pack.version', 'pack.license', 'pack.json')"
+    )
+    row = cur.execute("SELECT value FROM meta WHERE key = ?", (position_key,)).fetchone()
+    assert row is not None and "s1.a1" in row[0], row
+    print("PASS 重新导入内容包只清 pack.* 的 meta 键，推进位置保留（回退规则的前提）")
     conn.commit()
     cur.execute("DELETE FROM reviews WHERE unit_id = ?", ("chinese/bx1/u1/shu-dao-nan/s1",))
     conn.commit()

@@ -376,6 +376,75 @@ public class LegacyDatabase extends SQLiteOpenHelper {
         return units;
     }
 
+    /** 作品列表（按 sort_order）。 */
+    public List<WorkRow> listWorks() {
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor cursor = db.rawQuery(
+            "SELECT work_id, title, author, book_name, unit_name, sort_order FROM works ORDER BY sort_order",
+            null);
+        List<WorkRow> works = new ArrayList<WorkRow>();
+        try {
+            while (cursor.moveToNext()) {
+                works.add(new WorkRow(
+                    cursor.getString(0),
+                    cursor.getString(1),
+                    cursor.getString(2),
+                    cursor.getString(3),
+                    cursor.getString(4),
+                    cursor.getInt(5)));
+            }
+        } finally {
+            cursor.close();
+        }
+        return works;
+    }
+
+    /** 某篇作品的复习单元（按 sort_order、unit_id）。 */
+    public List<LegacySchedule.Unit> listUnitsForWork(String workId) {
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor cursor = db.rawQuery(
+            "SELECT unit_id, work_id, kind, anchor, sort_order, prompt, answer, hint, sentence_unit_id "
+                + "FROM units WHERE work_id = ? ORDER BY sort_order, unit_id",
+            new String[] { workId });
+        List<LegacySchedule.Unit> units = new ArrayList<LegacySchedule.Unit>();
+        try {
+            while (cursor.moveToNext()) {
+                units.add(new LegacySchedule.Unit(
+                    cursor.getString(0),
+                    cursor.getString(1),
+                    cursor.getString(2),
+                    cursor.getString(3),
+                    cursor.getInt(4),
+                    cursor.getString(5),
+                    cursor.getString(6),
+                    cursor.getString(7),
+                    cursor.getString(8)));
+            }
+        } finally {
+            cursor.close();
+        }
+        return units;
+    }
+
+    /** 作品列表的一行。 */
+    public static final class WorkRow {
+        public final String workId;
+        public final String title;
+        public final String author;
+        public final String bookName;
+        public final String unitName;
+        public final int sortOrder;
+
+        WorkRow(String workId, String title, String author, String bookName, String unitName, int sortOrder) {
+            this.workId = workId;
+            this.title = title;
+            this.author = author;
+            this.bookName = bookName;
+            this.unitName = unitName;
+            this.sortOrder = sortOrder;
+        }
+    }
+
     /** 写入一条真实复习记录（rating 为 remember 或 forgot）。 */
     public void recordReview(String unitId, String reviewedAt, String rating) {
         SQLiteDatabase db = getWritableDatabase();

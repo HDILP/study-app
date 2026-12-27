@@ -20,6 +20,13 @@ public final class ReviewCard {
     }
 
     public static ReviewCard forUnit(LegacySchedule.Unit unit) {
+        return forUnit(unit, null);
+    }
+
+    /**
+     * 逐篇推进用的复习卡片：句子的复习记录数是 3 的倍数时改用译文作提示（translationCue 非空）。
+     */
+    public static ReviewCard forUnit(LegacySchedule.Unit unit, String translationCue) {
         String kind = unit.kind == null ? "" : unit.kind;
         String prompt = unit.prompt == null ? "" : unit.prompt;
         String answer = unit.answer == null ? "" : unit.answer;
@@ -27,6 +34,9 @@ public final class ReviewCard {
 
         if ("sentence".equals(kind)) {
             // 句子单元的 prompt 就是答案本身；提示只能用上一句或标题作者（存在 hint）。
+            if (translationCue != null && translationCue.trim().length() > 0) {
+                return new ReviewCard(unit, "译文提示", translationCue, "原句", answer, Cloze.mask(answer));
+            }
             return new ReviewCard(unit, "提示", hint, "原句", answer, Cloze.mask(answer));
         }
         if ("annotation".equals(kind)) {

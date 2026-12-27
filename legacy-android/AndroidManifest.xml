@@ -24,5 +24,9 @@
             android:name=".ReviewActivity"
             android:label="复习"
             android:exported="false" />
+        <activity
+            android:name=".WalkActivity"
+            android:label="逐篇推进"
+            android:exported="false" />
     </application>
 </manifest>
