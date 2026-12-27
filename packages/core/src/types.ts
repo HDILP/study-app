@@ -26,11 +26,22 @@ export interface CharacterError {
   readonly markedAt: string;
 }
 
+export interface WalkPosition {
+  /** 完整作品 id */
+  readonly workId: string;
+  /** 停下的复习单元 id */
+  readonly unitId: string;
+  /** ISO 8601 时间戳，合并时用来比新旧 */
+  readonly updatedAt: string;
+}
+
 export interface LearningState {
   readonly schema: "study-app/state@1";
   readonly reviews: readonly ReviewRecord[];
   /** 可省略；读取时按 [] 处理 */
   readonly characterErrors?: readonly CharacterError[];
+  /** 可省略；每篇作品最多一条 */
+  readonly walkPositions?: readonly WalkPosition[];
 }
 
 /** 学习者设置。不是复习记录，但随学习状态文件一起导出。所有字段可选，解析时补默认值。 */

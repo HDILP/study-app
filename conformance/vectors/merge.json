@@ -327,6 +327,185 @@
       }
     },
     {
+      "id": "merge/walk-positions-latest-per-work",
+      "kind": "merge-states",
+      "description": "同一作品的位置取 updatedAt 最新的一条，其他作品位置保留并按作品 id 排序",
+      "input": {
+        "a": {
+          "schema": "study-app/state@1",
+          "reviews": [],
+          "walkPositions": [
+            {
+              "workId": "chinese/bx1/u1/jing-ye-si",
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "updatedAt": "2026-01-01T10:00:00.000Z"
+            },
+            {
+              "workId": "chinese/bx1/u2/other",
+              "unitId": "chinese/bx1/u2/other/s1",
+              "updatedAt": "2026-01-01T08:00:00.000Z"
+            }
+          ]
+        },
+        "b": {
+          "schema": "study-app/state@1",
+          "reviews": [],
+          "walkPositions": [
+            {
+              "workId": "chinese/bx1/u1/jing-ye-si",
+              "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+              "updatedAt": "2026-01-02T10:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [],
+          "characterErrors": [],
+          "walkPositions": [
+            {
+              "workId": "chinese/bx1/u1/jing-ye-si",
+              "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+              "updatedAt": "2026-01-02T10:00:00.000Z"
+            },
+            {
+              "workId": "chinese/bx1/u2/other",
+              "unitId": "chinese/bx1/u2/other/s1",
+              "updatedAt": "2026-01-01T08:00:00.000Z"
+            }
+          ]
+        },
+        "inputsUnchanged": true
+      }
+    },
+    {
+      "id": "merge/walk-positions-same-time-second-arg-wins",
+      "kind": "merge-states",
+      "description": "同一作品位置时间相同时保留第二个参数",
+      "input": {
+        "a": {
+          "schema": "study-app/state@1",
+          "reviews": [],
+          "walkPositions": [
+            {
+              "workId": "chinese/bx1/u1/jing-ye-si",
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "updatedAt": "2026-01-02T10:00:00.000Z"
+            }
+          ]
+        },
+        "b": {
+          "schema": "study-app/state@1",
+          "reviews": [],
+          "walkPositions": [
+            {
+              "workId": "chinese/bx1/u1/jing-ye-si",
+              "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+              "updatedAt": "2026-01-02T10:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [],
+          "characterErrors": [],
+          "walkPositions": [
+            {
+              "workId": "chinese/bx1/u1/jing-ye-si",
+              "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+              "updatedAt": "2026-01-02T10:00:00.000Z"
+            }
+          ]
+        },
+        "inputsUnchanged": true
+      }
+    },
+    {
+      "id": "merge/walk-positions-same-time-reverse-second-arg-wins",
+      "kind": "merge-states",
+      "description": "同一作品位置时间相同时，反过来的参数顺序保留新的第二个参数",
+      "input": {
+        "a": {
+          "schema": "study-app/state@1",
+          "reviews": [],
+          "walkPositions": [
+            {
+              "workId": "chinese/bx1/u1/jing-ye-si",
+              "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+              "updatedAt": "2026-01-02T10:00:00.000Z"
+            }
+          ]
+        },
+        "b": {
+          "schema": "study-app/state@1",
+          "reviews": [],
+          "walkPositions": [
+            {
+              "workId": "chinese/bx1/u1/jing-ye-si",
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "updatedAt": "2026-01-02T10:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [],
+          "characterErrors": [],
+          "walkPositions": [
+            {
+              "workId": "chinese/bx1/u1/jing-ye-si",
+              "unitId": "chinese/bx1/u1/jing-ye-si/s1",
+              "updatedAt": "2026-01-02T10:00:00.000Z"
+            }
+          ]
+        },
+        "inputsUnchanged": true
+      }
+    },
+    {
+      "id": "merge/walk-positions-only-one-side",
+      "kind": "merge-states",
+      "description": "只有一边有位置时原样保留；两边都没有时不写出位置字段",
+      "input": {
+        "a": {
+          "schema": "study-app/state@1",
+          "reviews": []
+        },
+        "b": {
+          "schema": "study-app/state@1",
+          "reviews": [],
+          "walkPositions": [
+            {
+              "workId": "chinese/bx1/u1/jing-ye-si",
+              "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+              "updatedAt": "2026-01-02T10:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [],
+          "characterErrors": [],
+          "walkPositions": [
+            {
+              "workId": "chinese/bx1/u1/jing-ye-si",
+              "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+              "updatedAt": "2026-01-02T10:00:00.000Z"
+            }
+          ]
+        },
+        "inputsUnchanged": true
+      }
+    },
+    {
       "id": "merge/empty-state-with-imported",
       "kind": "merge-states",
       "description": "空状态与导入状态合并得到导入状态的内容，且不修改输入",

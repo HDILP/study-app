@@ -1,6 +1,13 @@
 import { ContentPackError, resolveUnit } from "./contentPack.ts";
 import { characterErrorUnitId } from "./units.ts";
-import type { CharacterError, ContentPack, LearningState, Migration, ReviewRecord } from "./types.ts";
+import type {
+  CharacterError,
+  ContentPack,
+  LearningState,
+  Migration,
+  ReviewRecord,
+  WalkPosition,
+} from "./types.ts";
 
 export class PackMigrationError extends ContentPackError {
   constructor(message: string) {
@@ -88,6 +95,18 @@ export function reconcileLearningState(
     throw new PackMigrationError(problems.join("；"));
   }
 
+  const nextWalkPositions: WalkPosition[] = [];
+  for (const position of state.walkPositions ?? []) {
+    const unitId = migrateUnitId(position.unitId, pack.migrations);
+    if (unitId !== position.unitId) migrated = true;
+    const resolved = resolveUnit(pack, unitId);
+    if (!resolved || resolved.work.id !== position.workId) {
+      migrated = true;
+      continue;
+    }
+    nextWalkPositions.push({ ...position, unitId });
+  }
+
   if (!migrated) {
     return { state, migrated: false };
   }
@@ -96,6 +115,7 @@ export function reconcileLearningState(
     schema: state.schema,
     reviews: nextReviews,
     ...(state.characterErrors !== undefined ? { characterErrors: nextCharacterErrors } : {}),
+    ...(state.walkPositions !== undefined ? { walkPositions: nextWalkPositions } : {}),
   };
   return { state: nextState, migrated: true };
 }

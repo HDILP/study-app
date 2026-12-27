@@ -27,7 +27,7 @@ function toJsonSafe(value) {
 }
 
 function normalizeState(state) {
-  return {
+  const normalized = {
     schema: state.schema,
     reviews: state.reviews.map((record) => ({
       unitId: record.unitId,
@@ -41,6 +41,14 @@ function normalizeState(state) {
       markedAt: error.markedAt,
     })),
   };
+  if (state.walkPositions !== undefined) {
+    normalized.walkPositions = state.walkPositions.map((position) => ({
+      workId: position.workId,
+      unitId: position.unitId,
+      updatedAt: position.updatedAt,
+    }));
+  }
+  return normalized;
 }
 
 function packJsonText(input) {
