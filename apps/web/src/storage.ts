@@ -7,6 +7,7 @@ import {
   type Rating,
   type ReviewRecord,
   type StudySettings,
+  type WalkPosition,
 } from "@study-app/core";
 import {
   DEFAULT_STUDY_SETTINGS,
@@ -81,6 +82,29 @@ function parseCharacterError(value: unknown): CharacterError | null {
   };
 }
 
+function parseWalkPosition(value: unknown): WalkPosition | null {
+  if (!isRecord(value)) return null;
+  if (
+    !isNonEmptyString(value.workId) ||
+    !isNonEmptyString(value.unitId) ||
+    !isTimestamp(value.updatedAt)
+  ) {
+    return null;
+  }
+  return { workId: value.workId, unitId: value.unitId, updatedAt: value.updatedAt };
+}
+
+/** 推进位置是后加的可选字段：宽容保留，坏条目丢弃，整个字段形状不对时忽略。 */
+function parseWalkPositions(value: unknown): WalkPosition[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const walkPositions: WalkPosition[] = [];
+  for (const item of value) {
+    const position = parseWalkPosition(item);
+    if (position) walkPositions.push(position);
+  }
+  return walkPositions;
+}
+
 /** 宽容解析 localStorage 里缓存的学习状态；坏数据返回 null。 */
 function deserializeCachedState(value: unknown): LearningState | null {
   if (!isRecord(value) || value.schema !== "study-app/state@1") return null;
@@ -93,8 +117,14 @@ function deserializeCachedState(value: unknown): LearningState | null {
     reviews.push(review);
   }
 
+  const walkPositions = parseWalkPositions(value.walkPositions);
+
   if (value.characterErrors === undefined) {
-    return { schema: "study-app/state@1", reviews };
+    return {
+      schema: "study-app/state@1",
+      reviews,
+      ...(walkPositions !== undefined ? { walkPositions } : {}),
+    };
   }
   if (!Array.isArray(value.characterErrors)) return null;
   const characterErrors: CharacterError[] = [];
@@ -103,7 +133,12 @@ function deserializeCachedState(value: unknown): LearningState | null {
     if (!error) return null;
     characterErrors.push(error);
   }
-  return { schema: "study-app/state@1", reviews, characterErrors };
+  return {
+    schema: "study-app/state@1",
+    reviews,
+    characterErrors,
+    ...(walkPositions !== undefined ? { walkPositions } : {}),
+  };
 }
 
 export function loadContentPack(storage?: KeyValueStorage | null): ContentPack | null {

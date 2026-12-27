@@ -21,6 +21,7 @@ export {
 } from "./learningState.ts";
 export { PackMigrationError, reconcileLearningState } from "./migration.ts";
 export { ReviewQueueError, buildReviewQueue } from "./reviewQueue.ts";
+export { resolveWalkPositionIndex } from "./walkPosition.ts";
 export {
   LEARNING_STATE_FILE_SCHEMA,
   LearningStateFileError,
@@ -64,6 +65,7 @@ export type {
   UnitKind,
   UnitSchedule,
   VocabularyEntry,
+  WalkPosition,
   Work,
   WorkSummary,
 } from "./types.ts";

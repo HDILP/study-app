@@ -7,6 +7,7 @@ import type {
   Rating,
   ReviewRecord,
   StudySettings,
+  WalkPosition,
 } from "./types.ts";
 
 export const LEARNING_STATE_FILE_SCHEMA = "study-app/learning-state@1";
@@ -24,6 +25,7 @@ export interface LearningStateFile {
   pack: { id: string; version: string };
   reviews: ReviewRecord[];
   characterErrors?: CharacterError[];
+  walkPositions?: WalkPosition[];
   settings?: StudySettings;
 }
 
@@ -139,6 +141,17 @@ function parseCharacterError(raw: unknown, where: string): CharacterError {
   };
 }
 
+function parseWalkPosition(raw: unknown, where: string): WalkPosition {
+  if (!isDict(raw)) {
+    throw new LearningStateFileError(`${where} 必须是对象`);
+  }
+  return {
+    workId: requireNonEmptyString(raw, "workId", where),
+    unitId: requireNonEmptyString(raw, "unitId", where),
+    updatedAt: normalizeIsoTimestamp(raw.updatedAt, `${where}.updatedAt`),
+  };
+}
+
 function parseExamDate(value: unknown, where: string): string | null {
   if (value === null) {
     return null;
@@ -210,7 +223,31 @@ function compareTaggedReviews(a: TaggedReview, b: TaggedReview): number {
   );
 }
 
-/** 合并两台设备的学习状态：复习记录按单元与时间排序，错字记录去重；不修改输入。 */
+function mergeWalkPositions(
+  a: readonly WalkPosition[] | undefined,
+  b: readonly WalkPosition[] | undefined,
+): WalkPosition[] | undefined {
+  if (a === undefined && b === undefined) return undefined;
+  const byWork = new Map<string, { position: WalkPosition; time: number }>();
+  const consider = (position: WalkPosition, fromSecond: boolean) => {
+    const time = timeOfTimestamp(position.updatedAt);
+    const existing = byWork.get(position.workId);
+    if (existing === undefined) {
+      byWork.set(position.workId, { position, time });
+      return;
+    }
+    if (time > existing.time || (time === existing.time && fromSecond)) {
+      byWork.set(position.workId, { position, time });
+    }
+  };
+  for (const position of a ?? []) consider(position, false);
+  for (const position of b ?? []) consider(position, true);
+  return [...byWork.entries()]
+    .sort(([left], [right]) => compareText(left, right))
+    .map(([, value]) => value.position);
+}
+
+/** 合并两台设备的学习状态：复习记录按单元与时间排序，错字记录去重，位置按作品取最新；不修改输入。 */
 export function mergeLearningStates(a: LearningState, b: LearningState): LearningState {
   const tagged: TaggedReview[] = [
     ...a.reviews.map((record, index) => ({ record, time: timeOfTimestamp(record.reviewedAt), source: 0, index })),
@@ -237,11 +274,13 @@ export function mergeLearningStates(a: LearningState, b: LearningState): Learnin
     .sort(([left], [right]) => compareText(left, right))
     .map(([, value]) => value.error);
   const hasCharacterErrors = a.characterErrors !== undefined || b.characterErrors !== undefined;
+  const walkPositions = mergeWalkPositions(a.walkPositions, b.walkPositions);
 
   return {
     schema: "study-app/state@1",
     reviews: kept.map((item) => item.record),
     ...(hasCharacterErrors ? { characterErrors } : {}),
+    ...(walkPositions !== undefined ? { walkPositions } : {}),
   };
 }
 
@@ -350,6 +389,14 @@ export function serializeLearningState(
       parseCharacterError(error, `characterErrors[${index}]`),
     );
   }
+  if (state.walkPositions !== undefined) {
+    if (!Array.isArray(state.walkPositions)) {
+      throw new LearningStateFileError("walkPositions 必须是数组");
+    }
+    file.walkPositions = state.walkPositions.map((position, index) =>
+      parseWalkPosition(position, `walkPositions[${index}]`),
+    );
+  }
   if (options?.settings !== undefined) {
     file.settings = normalizeSettings(options.settings, "settings");
   }
@@ -391,15 +438,27 @@ export function parseLearningState(jsonText: string): {
     );
   }
 
+  let walkPositions: WalkPosition[] | undefined;
+  if (value.walkPositions !== undefined) {
+    if (!Array.isArray(value.walkPositions)) {
+      throw new LearningStateFileError("walkPositions 必须是数组");
+    }
+    walkPositions = value.walkPositions.map((item, index) =>
+      parseWalkPosition(item, `walkPositions[${index}]`),
+    );
+  }
+
   let settings: StudySettings | undefined;
   if (value.settings !== undefined) {
     settings = normalizeSettings(value.settings, "settings");
   }
 
-  const state: LearningState =
-    characterErrors === undefined
-      ? { schema: "study-app/state@1", reviews }
-      : { schema: "study-app/state@1", reviews, characterErrors };
+  const state: LearningState = {
+    schema: "study-app/state@1",
+    reviews,
+    ...(characterErrors !== undefined ? { characterErrors } : {}),
+    ...(walkPositions !== undefined ? { walkPositions } : {}),
+  };
 
   const result: {
     pack: { id: string; version: string };

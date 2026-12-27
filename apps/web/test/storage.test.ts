@@ -88,6 +88,68 @@ describe("Web 本地持久化", () => {
     expect(loadLearningState(storage)).toEqual(state);
   });
 
+  it("保存并重新加载学习状态时保留推进位置字段", () => {
+    const storage = createFakeStorage();
+    const state = {
+      ...createEmptyState(),
+      walkPositions: [
+        {
+          workId: "chinese/bx1/u1/jing-ye-si",
+          unitId: "chinese/bx1/u1/jing-ye-si/s2",
+          updatedAt: "2026-12-20T03:00:00.000Z",
+        },
+      ],
+    };
+
+    saveLearningState(state, storage);
+
+    expect(JSON.parse(storage.data.get("study-app.state")!).walkPositions).toEqual(
+      state.walkPositions,
+    );
+    expect(loadLearningState(storage)).toEqual(state);
+  });
+
+  it("缓存里的位置数据损坏时宽容处理，仍加载其余学习状态", () => {
+    const reviews = [
+      {
+        unitId: "chinese/bx1/u1/jing-ye-si/s1",
+        reviewedAt: "2026-12-20T03:00:00.000Z",
+        rating: "remember",
+      },
+    ];
+    const storage = createFakeStorage({
+      "study-app.state": JSON.stringify({
+        schema: "study-app/state@1",
+        reviews,
+        walkPositions: [
+          { workId: "", unitId: "x", updatedAt: "2026-12-20T03:00:00.000Z" },
+          { workId: "chinese/bx1/u1/jing-ye-si", unitId: "chinese/bx1/u1/jing-ye-si/s2", updatedAt: "2026-12-20T03:00:00.000Z" },
+        ],
+      }),
+    });
+
+    expect(loadLearningState(storage)).toEqual({
+      schema: "study-app/state@1",
+      reviews,
+      walkPositions: [
+        {
+          workId: "chinese/bx1/u1/jing-ye-si",
+          unitId: "chinese/bx1/u1/jing-ye-si/s2",
+          updatedAt: "2026-12-20T03:00:00.000Z",
+        },
+      ],
+    });
+
+    const notArray = createFakeStorage({
+      "study-app.state": JSON.stringify({
+        schema: "study-app/state@1",
+        reviews,
+        walkPositions: "broken",
+      }),
+    });
+    expect(loadLearningState(notArray)).toEqual({ schema: "study-app/state@1", reviews });
+  });
+
   it("没有学习状态或学习状态数据损坏时回退为空状态", () => {
     const storage = createFakeStorage({
       "study-app.state": JSON.stringify({

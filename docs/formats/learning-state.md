@@ -13,6 +13,7 @@
 | `pack` | object | 是 | 导出时对应的内容包标识，见下文 |
 | `reviews` | array | 是 | 全部复习记录（`ReviewRecord`），可以为空数组 |
 | `characterErrors` | array | 否 | 全部错字记录（`CharacterError`）。没有错字时省略该字段；允许为空数组 |
+| `walkPositions` | array | 否 | 逐篇推进的推进位置（`WalkPosition`）。没有位置时省略该字段；允许为空数组 |
 | `settings` | object | 否 | 学习者设置（`StudySettings`）。没有设置时省略该字段 |
 
 `pack` 对象：
@@ -59,6 +60,23 @@
 
 错字自身的复习单元 id 按 `<sentenceUnitId>.e<charIndex>` 派生，例如 `chinese/bx1/u1/jing-ye-si/s1.e3`；它不在内容包中，也不在本文件里单独列出。
 
+## 推进位置
+
+`walkPositions` 记录逐篇推进在每篇作品上停下的复习单元与时间，随学习状态跨设备传递（见 ADR-0010）。每一项：
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `workId` | string | 是 | 完整作品 id，非空字符串，例如 `chinese/bx1/u1/jing-ye-si` |
+| `unitId` | string | 是 | 停下的复习单元 id，非空字符串，例如 `chinese/bx1/u1/jing-ye-si/s2` |
+| `updatedAt` | string | 是 | 写入位置的时间，带时区的 ISO 8601 时间戳 |
+
+位置记「当前展示的复习单元」，评分不改变位置；到期复习与搜索里的直接复习都不写位置。客户端写入时每篇作品最多一条。解析与合并按下面的规则处理：
+
+- 合并两台设备时，同一作品取 `updatedAt` 最新的一条；时间相同取导入方的一条；合并结果按 `workId` 升序排列。
+- 没有位置时省略 `walkPositions` 字段；允许为空数组。
+- 内容包迁移时，位置的 `unitId` 跟着内容包的迁移表映射；作品不存在或映射不到时丢弃该条，不视为错误。
+- 位置指向的复习单元在当前内容包里不存在时，退到该作品内仍存在且 `updatedAt` 最新的一条；都没有则从该作品的第一个单元开始。
+
 ## 学习者设置
 
 `settings` 的所有字段均可省略。参考实现解析时会把缺省字段补为默认值：
@@ -73,7 +91,7 @@
 
 ## 时间格式
 
-所有时间字段（`exportedAt`、`reviewedAt`、`markedAt`）必须是带时区（`Z` 或 `±HH:MM`）的 ISO 8601 日期时间字符串，包含秒：
+所有时间字段（`exportedAt`、`reviewedAt`、`markedAt`、`updatedAt`）必须是带时区（`Z` 或 `±HH:MM`）的 ISO 8601 日期时间字符串，包含秒：
 
 - 合法示例：`2026-12-20T03:00:00.000Z`、`2026-12-20T11:00:00+08:00`
 - 非法示例：`2026-12-20`（只有日期）、`2026-12-20T03:00:00`（无时区）、`2026-02-30T00:00:00Z`（日期不存在）
@@ -117,6 +135,13 @@
       "markedAt": "2026-12-20T03:05:00.000Z"
     }
   ],
+  "walkPositions": [
+    {
+      "workId": "chinese/bx1/u1/jing-ye-si",
+      "unitId": "chinese/bx1/u1/jing-ye-si/s2",
+      "updatedAt": "2026-12-20T03:05:00.000Z"
+    }
+  ],
   "settings": {
     "examDate": "2026-06-07",
     "dailyCap": 50,
@@ -133,14 +158,15 @@
 {
   "schema": "study-app/state@1",
   "reviews": [],
-  "characterErrors": []
+  "characterErrors": [],
+  "walkPositions": []
 }
 ```
 
-其中 `characterErrors` 可省略。参考实现中：
+其中 `characterErrors` 与 `walkPositions` 可省略。参考实现中：
 
-- `serializeLearningState(state, pack, { exportedAt, settings })` 生成学习状态文件文本。
-- `parseLearningState(jsonText)` 返回 `{ pack, exportedAt, state, settings }`，其中 `state.schema` 为 `study-app/state@1`，时间已规范化；没有 `settings` 时返回值不含该字段。
+- `serializeLearningState(state, pack, { exportedAt, settings })` 生成学习状态文件文本；输入状态带 `walkPositions` 时写入该字段并规范化时间。
+- `parseLearningState(jsonText)` 返回 `{ pack, exportedAt, state, settings }`，其中 `state.schema` 为 `study-app/state@1`，时间已规范化；没有 `walkPositions` 时解析结果不含该字段；没有 `settings` 时返回值不含该字段。
 
 ## 校验规则
 
@@ -154,6 +180,7 @@
 - 任一复习记录不是对象、缺少 `unitId` / `reviewedAt` / `rating`，或字段类型错误；
 - `rating` 不在 `remember` / `forgot` / `wrong` 枚举内；
 - `characterErrors` 存在但不是数组，或任一项的 `sentenceUnitId` / `charIndex` / `char` / `markedAt` 缺失或类型错误（`charIndex` 必须为非负整数，`char` 必须为单个字符）；
+- `walkPositions` 存在但不是数组，或任一项的 `workId` / `unitId` / `updatedAt` 缺失或类型错误（`workId` 与 `unitId` 必须为非空字符串，`updatedAt` 必须为带时区的 ISO 8601 时间）；
 - `settings` 存在但不是对象，或其中字段类型/取值错误（`examDate` 必须为合法的 `YYYY-MM-DD` 或 `null`，`dailyCap` 必须为正整数，`errorMarkingEnabled` 必须为布尔值）。
 
 参考实现遇到以上错误时抛出 `LearningStateFileError`（见 `packages/core/src/stateFile.ts`）。
