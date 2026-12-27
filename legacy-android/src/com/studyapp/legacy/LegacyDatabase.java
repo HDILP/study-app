@@ -351,7 +351,7 @@ public class LegacyDatabase extends SQLiteOpenHelper {
     public List<LegacyWork> listWorks() {
         SQLiteDatabase db = getReadableDatabase();
         Cursor cursor = db.rawQuery(
-            "SELECT work_id, title, author, book_name, unit_name, sort_order FROM works ORDER BY sort_order",
+            "SELECT work_id, title, author, book_name, unit_name FROM works ORDER BY sort_order",
             null);
         List<LegacyWork> works = new ArrayList<LegacyWork>();
         try {
@@ -371,8 +371,7 @@ public class LegacyDatabase extends SQLiteOpenHelper {
             cursor.getString(1),
             cursor.getString(2),
             cursor.getString(3),
-            cursor.getString(4),
-            cursor.getInt(5));
+            cursor.getString(4));
     }
 
     /** 某篇作品的复习单元（按 sort_order、unit_id）。 */

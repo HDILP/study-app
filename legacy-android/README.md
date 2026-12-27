@@ -73,4 +73,5 @@ bash legacy-android/build.sh   # aapt2 -> javac -> d8 -> zipalign -> apksigner�
 未验证（沙箱缺少 Android 4.4 真机/模拟器与 adb）：
 
 - 在真实 Android 4.4 设备上安装、启动与触摸交互（导入文件选择器、ReviewActivity 的点击与列表滚动、WalkActivity 的作品列表与推进流程、导出文件分享面板）。
+- 主界面重排后的实际排版与触摸交互（今天 / 逐篇推进 / 内容与数据三层、主界面里的作品列表），以及低端机长列表的滚动帧率。
 - 真实设备的本地时区/时钟漂移表现（仅验证 UTC ISO 8601 生成与读取；设备时钟校正由现代端导入时提示）。
