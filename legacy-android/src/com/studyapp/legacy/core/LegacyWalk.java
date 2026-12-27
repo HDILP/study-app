@@ -56,18 +56,16 @@ public final class LegacyWalk {
     public static int resolveStartIndex(
             List<LegacySchedule.Unit> workUnits, List<LearningStateFile.WalkPosition> positions) {
         List<LegacySchedule.Unit> ordered = ordered(workUnits);
-        if (ordered.isEmpty() || positions == null) {
+        if (ordered.isEmpty()) {
             return 0;
         }
-        String workId = ordered.get(0).workId;
+        List<LearningStateFile.WalkPosition> workPositions =
+            positionsForWork(ordered.get(0).workId, positions);
         int bestIndex = -1;
         long bestTime = Long.MIN_VALUE;
-        for (int i = 0; i < positions.size(); i++) {
-            LearningStateFile.WalkPosition position = positions.get(i);
-            if (position == null || position.unitId == null || position.workId == null) {
-                continue;
-            }
-            if (!workId.equals(position.workId)) {
+        for (int i = 0; i < workPositions.size(); i++) {
+            LearningStateFile.WalkPosition position = workPositions.get(i);
+            if (position.unitId == null) {
                 continue;
             }
             int index = indexOf(ordered, position.unitId);
@@ -83,13 +81,45 @@ public final class LegacyWalk {
         return bestIndex < 0 ? 0 : bestIndex;
     }
 
-    /** 位置的一句话说明（作品列表里显示「上次推进到」）；没有可用位置时返回 null。 */
-    public static String positionLabel(
-            List<LegacySchedule.Unit> workUnits, LearningStateFile.WalkPosition position) {
-        if (position == null) {
+    /**
+     * 位置能解析到的单元：该作品最新一条仍存在的位置；没有可解析的位置时返回 null。
+     * 位置指向的单元已经消失（重新导入内容包后）不算解析得到。
+     */
+    public static LegacySchedule.Unit positionedUnit(
+            List<LegacySchedule.Unit> workUnits, List<LearningStateFile.WalkPosition> positions) {
+        List<LegacySchedule.Unit> ordered = ordered(workUnits);
+        if (ordered.isEmpty()) {
             return null;
         }
-        LegacySchedule.Unit unit = find(ordered(workUnits), position.unitId);
+        List<LearningStateFile.WalkPosition> workPositions =
+            positionsForWork(ordered.get(0).workId, positions);
+        LegacySchedule.Unit best = null;
+        long bestTime = Long.MIN_VALUE;
+        for (int i = 0; i < workPositions.size(); i++) {
+            LearningStateFile.WalkPosition position = workPositions.get(i);
+            if (position.unitId == null) {
+                continue;
+            }
+            int index = indexOf(ordered, position.unitId);
+            if (index < 0) {
+                continue;
+            }
+            long time = timeOf(position.updatedAt);
+            if (best == null || time > bestTime) {
+                best = ordered.get(index);
+                bestTime = time;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * 起点单元的一句话说明（作品列表里显示「上次推进到」）。
+     * 位置指向的单元已经消失时返回 null：此时推进会从头开始，不该显示一个没停过的位置。
+     */
+    public static String startLabel(
+            List<LegacySchedule.Unit> workUnits, List<LearningStateFile.WalkPosition> positions) {
+        LegacySchedule.Unit unit = positionedUnit(workUnits, positions);
         if (unit == null) {
             return null;
         }
@@ -98,10 +128,12 @@ public final class LegacyWalk {
 
     /** 一次逐篇推进：从上次位置开始，评分不推进，翻到下一个单元才前进。 */
     public static final class Session {
+        private final String workId;
         private final List<Step> steps;
         private int index;
 
-        private Session(List<Step> steps, int index) {
+        private Session(String workId, List<Step> steps, int index) {
+            this.workId = workId;
             this.steps = steps;
             this.index = index;
         }
@@ -116,7 +148,8 @@ public final class LegacyWalk {
             if (index >= steps.size()) {
                 index = 0;
             }
-            return new Session(steps, index);
+            String workId = steps.isEmpty() ? null : steps.get(0).unit.workId;
+            return new Session(workId, steps, index);
         }
 
         /** 当前展示的单元；作品没有复习单元时返回 null。 */
@@ -150,6 +183,36 @@ public final class LegacyWalk {
             index++;
             return steps.get(index);
         }
+
+        /** 当前展示的单元对应的推进位置；作品没有单元时返回 null。 */
+        public LearningStateFile.WalkPosition position(String updatedAt) {
+            Step step = current();
+            if (step == null) {
+                return null;
+            }
+            return new LearningStateFile.WalkPosition(workId, step.unit.unitId, updatedAt);
+        }
+
+        /** 评分：返回要写入的复习记录；位置不动（位置只在展示新单元时变）。 */
+        public LearningStateFile.Review rate(String rating, String reviewedAt) {
+            Step step = current();
+            if (step == null) {
+                return null;
+            }
+            return new LearningStateFile.Review(step.unit.unitId, reviewedAt, rating);
+        }
+
+        /** 位置是否需要写库：与已存位置指向同一个单元时不用写，免得把时间戳刷新成现在。 */
+        public boolean needsPositionWrite(LearningStateFile.WalkPosition stored) {
+            Step step = current();
+            if (step == null) {
+                return false;
+            }
+            if (stored == null) {
+                return true;
+            }
+            return !step.unit.unitId.equals(stored.unitId);
+        }
     }
 
     /** 按 sort_order、unit_id 排序（与 units 表的查询顺序一致），不修改入参。 */
@@ -172,6 +235,22 @@ public final class LegacyWalk {
         return result;
     }
 
+    /** 某个作品的全部位置。 */
+    private static List<LearningStateFile.WalkPosition> positionsForWork(
+            String workId, List<LearningStateFile.WalkPosition> positions) {
+        List<LearningStateFile.WalkPosition> result = new ArrayList<LearningStateFile.WalkPosition>();
+        if (positions == null || workId == null) {
+            return result;
+        }
+        for (int i = 0; i < positions.size(); i++) {
+            LearningStateFile.WalkPosition position = positions.get(i);
+            if (position != null && workId.equals(position.workId)) {
+                result.add(position);
+            }
+        }
+        return result;
+    }
+
     /** 每个复习单元的复习记录条数（与核心库一致，数全部记录）。 */
     private static Map<String, Integer> reviewCounts(List<LearningStateFile.Review> reviews) {
         Map<String, Integer> counts = new HashMap<String, Integer>();
@@ -191,10 +270,10 @@ public final class LegacyWalk {
 
     /** 该句对应的译文文本；没有译文单元时返回 null。 */
     private static String translationOf(List<LegacySchedule.Unit> ordered, LegacySchedule.Unit sentence) {
-        String translationAnchor = sentence.anchor == null ? null : sentence.anchor + ".t";
-        if (translationAnchor == null) {
+        if (sentence.anchor == null) {
             return null;
         }
+        String translationAnchor = sentence.anchor + ".t";
         for (int i = 0; i < ordered.size(); i++) {
             LegacySchedule.Unit candidate = ordered.get(i);
             if (!"translation".equals(candidate.kind)) {
@@ -217,11 +296,6 @@ public final class LegacyWalk {
             }
         }
         return -1;
-    }
-
-    private static LegacySchedule.Unit find(List<LegacySchedule.Unit> ordered, String unitId) {
-        int index = indexOf(ordered, unitId);
-        return index < 0 ? null : ordered.get(index);
     }
 
     private static long timeOf(String updatedAt) {

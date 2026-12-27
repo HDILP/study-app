@@ -29,6 +29,8 @@ public class WalkActivity extends Activity {
 
     private LegacyWalk.Session session;
     private String workId;
+    /** 该作品已存的位置；展示的单元与它相同时不重写，免得把时间戳刷新成现在。 */
+    private LearningStateFile.WalkPosition storedPosition;
 
     private TextView progressView;
     private TextView statusView;
@@ -70,6 +72,7 @@ public class WalkActivity extends Activity {
         container.removeAllViews();
         session = null;
         workId = null;
+        storedPosition = null;
 
         TextView heading = new TextView(this);
         heading.setText("逐篇推进");
@@ -112,7 +115,7 @@ public class WalkActivity extends Activity {
             meta.setTextSize(13);
             container.addView(meta);
 
-            final String label = positionLabel(work, positions);
+            final String label = positionLabel(work.workId);
             if (label != null) {
                 TextView position = new TextView(this);
                 position.setText("上次推进到：" + label);
@@ -143,7 +146,9 @@ public class WalkActivity extends Activity {
 
         List<LegacySchedule.Unit> units = db.listUnitsForWork(workId);
         List<LearningStateFile.Review> reviews = db.listReviews();
-        session = LegacyWalk.Session.start(units, reviews, positionsOfWork(workId));
+        List<LearningStateFile.WalkPosition> positions = positionsOfWork(workId);
+        session = LegacyWalk.Session.start(units, reviews, positions);
+        storedPosition = positionFor(session.current(), positions);
         if (session.size() == 0) {
             addNote("这篇作品还没有复习单元。");
             addButton("返回作品列表", new Runnable() {
@@ -249,8 +254,7 @@ public class WalkActivity extends Activity {
         cueLabelView.setText(card.cueLabel);
         cueTextView.setVisibility(View.VISIBLE);
         cueTextView.setText(card.cueText.length() == 0 ? "（无额外提示）" : card.cueText);
-        answerLabelView.setVisibility(View.VISIBLE);
-        answerLabelView.setText("回忆后自评");
+        answerLabelView.setVisibility(View.GONE);
         answerView.setVisibility(View.VISIBLE);
         answerView.setText(card.maskedAnswer);
         ratingRow.setVisibility(View.VISIBLE);
@@ -270,9 +274,12 @@ public class WalkActivity extends Activity {
             return;
         }
         ReviewCard card = ReviewCard.forUnit(step.unit, step.translationCue);
-        String reviewedAt = ISO8601.toIso(System.currentTimeMillis());
+        LearningStateFile.Review review = session.rate(rating, ISO8601.toIso(System.currentTimeMillis()));
+        if (review == null) {
+            return;
+        }
         try {
-            db.recordReview(step.unit.unitId, reviewedAt, rating);
+            db.recordReview(review.unitId, review.reviewedAt, review.rating);
         } catch (RuntimeException error) {
             statusView.setText("写入复习记录失败：" + messageOf(error));
             return;
@@ -302,37 +309,41 @@ public class WalkActivity extends Activity {
         showCurrent();
     }
 
-    /** 位置记「当前展示的复习单元」：展示即写入，评分不改变位置。 */
+    /**
+     * 位置记「当前展示的复习单元」：展示新单元时写入，评分不改变位置；
+     * 停在同一个单元上时不重写，免得把时间戳刷新成现在、把别的设备上的新位置合并掉。
+     */
     private void savePosition(LegacyWalk.Step step) {
+        if (!session.needsPositionWrite(storedPosition)) {
+            return;
+        }
+        String updatedAt = ISO8601.toIso(System.currentTimeMillis());
         try {
-            db.saveWalkPosition(workId, step.unit.unitId, ISO8601.toIso(System.currentTimeMillis()));
+            db.saveWalkPosition(workId, step.unit.unitId, updatedAt);
+            storedPosition = session.position(updatedAt);
         } catch (RuntimeException error) {
             statusView.setText("写入推进位置失败：" + messageOf(error));
         }
     }
 
     /** 作品列表里「上次推进到」的一句话说明；没有可用位置时返回 null。 */
-    private String positionLabel(LegacyDatabase.WorkRow work, List<LearningStateFile.WalkPosition> positions) {
-        LearningStateFile.WalkPosition position = positionOf(work.workId, positions);
-        if (position == null) {
-            return null;
-        }
-        return LegacyWalk.positionLabel(db.listUnitsForWork(work.workId), position);
+    private String positionLabel(String targetWorkId) {
+        return LegacyWalk.startLabel(db.listUnitsForWork(targetWorkId), positionsOfWork(targetWorkId));
     }
 
-    /** 该作品最新的位置。 */
-    private LearningStateFile.WalkPosition positionOf(String targetWorkId, List<LearningStateFile.WalkPosition> positions) {
-        LearningStateFile.WalkPosition latest = null;
+    /** 位置里指向当前展示单元的那一条。 */
+    private LearningStateFile.WalkPosition positionFor(
+            LegacyWalk.Step step, List<LearningStateFile.WalkPosition> positions) {
+        if (step == null) {
+            return null;
+        }
         for (int i = 0; i < positions.size(); i++) {
             LearningStateFile.WalkPosition position = positions.get(i);
-            if (position == null || position.workId == null || !targetWorkId.equals(position.workId)) {
-                continue;
-            }
-            if (latest == null || compareTime(position.updatedAt, latest.updatedAt) > 0) {
-                latest = position;
+            if (position != null && step.unit.unitId.equals(position.unitId)) {
+                return position;
             }
         }
-        return latest;
+        return null;
     }
 
     /** 该作品的全部位置。 */
@@ -346,20 +357,6 @@ public class WalkActivity extends Activity {
             }
         }
         return result;
-    }
-
-    /** 比较两个 UTC ISO 8601 时间戳；解析不了当作更旧。 */
-    private int compareTime(String left, String right) {
-        try {
-            long leftMillis = ISO8601.parseTimestamp(left, "updatedAt");
-            long rightMillis = ISO8601.parseTimestamp(right, "updatedAt");
-            if (leftMillis == rightMillis) {
-                return 0;
-            }
-            return leftMillis < rightMillis ? -1 : 1;
-        } catch (RuntimeException error) {
-            return 0;
-        }
     }
 
     private void addNote(String text) {

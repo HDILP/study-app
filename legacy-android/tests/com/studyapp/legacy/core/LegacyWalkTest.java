@@ -1,6 +1,12 @@
 package com.studyapp.legacy.core;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -21,7 +27,7 @@ public final class LegacyWalkTest {
 
     private LegacyWalkTest() {}
 
-    public static int run(String vectorsDir) throws Exception {
+    public static int run(String vectorsDir, final String outDir) throws Exception {
         int failures = 0;
         final Object root = Json.parse(TestSupport.readText(vectorsDir + "/content-pack.json"));
         final Map<String, Object> extended = findCase(root, "content-pack/valid/extended-chinese-english");
@@ -106,17 +112,64 @@ public final class LegacyWalkTest {
             }
         });
 
-        failures += TestSupport.run("评分不改变位置，翻到下一个单元才推进", new TestSupport.Case() {
+        failures += TestSupport.run("重新导入内容包后位置指向的单元消失时回退", new TestSupport.Case() {
+            public void run() {
+                // 重新导入的内容包里没有了那一句：位置还在，单元没了。
+                List<LearningStateFile.WalkPosition> positions = new ArrayList<LearningStateFile.WalkPosition>();
+                positions.add(new LearningStateFile.WalkPosition(WORK, S2, "2026-12-20T04:00:00.000Z"));
+                List<LegacySchedule.Unit> reimported = unitsOfWork(all, WORK);
+                reimported.remove(unitOf(reimported, S2));
+                LegacyWalk.Session session = LegacyWalk.Session.start(
+                    reimported, new ArrayList<LearningStateFile.Review>(), positions);
+                TestSupport.assertEquals(S1, session.current().unit.unitId, "从第一个仍存在的单元开始");
+                TestSupport.assertEquals(0, session.index(), "回退到下标 0");
+                TestSupport.assertEquals(null,
+                    LegacyWalk.startLabel(reimported, positions), "没有可用位置时不显示上次推进到");
+            }
+        });
+
+        failures += TestSupport.run("评分只写复习记录，位置不动", new TestSupport.Case() {
             public void run() {
                 List<LearningStateFile.WalkPosition> positions = new ArrayList<LearningStateFile.WalkPosition>();
                 positions.add(new LearningStateFile.WalkPosition(WORK, S1, "2026-12-20T04:00:00.000Z"));
                 LegacyWalk.Session session = LegacyWalk.Session.start(
                     unitsOfWork(all, WORK), new ArrayList<LearningStateFile.Review>(), positions);
-                TestSupport.assertEquals(S1, session.current().unit.unitId, "从第一句开始");
-                TestSupport.assertTrue(session.hasNext(), "还有下一个单元");
-                TestSupport.assertEquals(S1A1, session.next().unit.unitId, "下一个单元是第一条注释");
-                TestSupport.assertEquals(S1A1, session.current().unit.unitId, "展示的单元随之推进");
-                TestSupport.assertEquals(1, session.index(), "下标前进一格");
+                LearningStateFile.Review review = session.rate("remember", "2026-12-20T05:00:00.000Z");
+                TestSupport.assertEquals(S1, review.unitId, "评分写的是当前展示的单元");
+                TestSupport.assertEquals("remember", review.rating, "评分原样带出");
+                TestSupport.assertEquals("2026-12-20T05:00:00.000Z", review.reviewedAt, "评分带真实时间戳");
+                TestSupport.assertEquals(S1, session.position("2026-12-20T05:00:00.000Z").unitId,
+                    "评分不改变位置");
+                session.next();
+                TestSupport.assertEquals(S1A1, session.position("2026-12-20T05:00:00.000Z").unitId,
+                    "翻到下一个单元位置才推进");
+            }
+        });
+
+        failures += TestSupport.run("停在同一个单元时不刷新位置时间戳", new TestSupport.Case() {
+            public void run() {
+                List<LearningStateFile.WalkPosition> positions = new ArrayList<LearningStateFile.WalkPosition>();
+                positions.add(new LearningStateFile.WalkPosition(WORK, S1, "2026-12-20T04:00:00.000Z"));
+                LegacyWalk.Session session = LegacyWalk.Session.start(
+                    unitsOfWork(all, WORK), new ArrayList<LearningStateFile.Review>(), positions);
+                TestSupport.assertFalse(session.needsPositionWrite(positions.get(0)),
+                    "回到同一个单元不用重写位置，免得把别处更新的位置合并掉");
+                TestSupport.assertTrue(session.needsPositionWrite(null), "没有位置时要写");
+                session.next();
+                TestSupport.assertTrue(session.needsPositionWrite(positions.get(0)), "翻到下一个单元要写位置");
+            }
+        });
+
+        failures += TestSupport.run("作品列表的上次推进到与实际起点一致", new TestSupport.Case() {
+            public void run() {
+                List<LearningStateFile.WalkPosition> positions = new ArrayList<LearningStateFile.WalkPosition>();
+                positions.add(new LearningStateFile.WalkPosition(WORK, S1, "2026-12-20T04:00:00.000Z"));
+                TestSupport.assertEquals("噫吁嚱，危乎高哉！",
+                    LegacyWalk.startLabel(unitsOfWork(all, WORK), positions), "标签就是起点单元的内容");
+                List<LegacySchedule.Unit> without = unitsOfWork(all, WORK);
+                TestSupport.assertEquals(null,
+                    LegacyWalk.startLabel(without, new ArrayList<LearningStateFile.WalkPosition>()),
+                    "没有位置时不显示上次推进到");
             }
         });
 
@@ -147,6 +200,21 @@ public final class LegacyWalkTest {
             }
         });
 
+        if (outDir != null && !outDir.isEmpty()) {
+            new File(outDir).mkdirs();
+            // 推进顺序交给 verify-export.mjs 与现代端对拍。
+            List<Object> unitIds = new ArrayList<Object>();
+            List<LegacyWalk.Step> steps =
+                LegacyWalk.steps(unitsOfWork(all, WORK), new ArrayList<LearningStateFile.Review>());
+            for (int i = 0; i < steps.size(); i++) {
+                unitIds.add(steps.get(i).unit.unitId);
+            }
+            Map<String, Object> payload = new LinkedHashMap<String, Object>();
+            payload.put("workId", WORK);
+            payload.put("unitIds", unitIds);
+            writeFile(new File(outDir, "legacy-walk-order.json"), Json.stringify(payload));
+        }
+
         return failures;
     }
 
@@ -172,6 +240,15 @@ public final class LegacyWalkTest {
         return result;
     }
 
+    private static LegacySchedule.Unit unitOf(List<LegacySchedule.Unit> units, String unitId) {
+        for (LegacySchedule.Unit unit : units) {
+            if (unit.unitId.equals(unitId)) {
+                return unit;
+            }
+        }
+        return null;
+    }
+
     private static Map<String, Object> findCase(Object root, String id) {
         List<Object> cases = TestSupport.asList(TestSupport.asMap(root).get("cases"));
         for (Object raw : cases) {
@@ -181,5 +258,11 @@ public final class LegacyWalkTest {
             }
         }
         throw new AssertionError("找不到向量：" + id);
+    }
+
+    private static void writeFile(File file, String text) throws Exception {
+        try (Writer writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
+            writer.write(text);
+        }
     }
 }
