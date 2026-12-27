@@ -125,6 +125,17 @@ def main():
         ("chinese/bx1/u1/shu-dao-nan/s1", "2026-12-20T04:00:05.000Z", "forgot"),
         ("chinese/bx1/u1/shu-dao-nan/s1.a1", "2026-12-20T04:01:00.000Z", "remember"),
     ], review_rows
+    # 推进位置落在现有 meta 键值表：每篇作品一行，不新增表或列。
+    position_key = "walk.position.chinese/bx1/u1/shu-dao-nan"
+    position_value = '{"unitId":"chinese/bx1/u1/shu-dao-nan/s1.a1","updatedAt":"2026-12-20T03:05:00.000Z"}'
+    cur.execute("INSERT OR REPLACE INTO meta(key, value) VALUES(?, ?)", (position_key, position_value))
+    meta_rows = cur.execute("SELECT key, value FROM meta").fetchall()
+    position_rows = [row for row in meta_rows if row[0].startswith("walk.position.")]
+    assert len(position_rows) == 1, position_rows
+    assert "s1.a1" in position_rows[0][1], position_rows
+    cur.execute("UPDATE meta SET value = ? WHERE key = ?", (position_value, position_key))
+    row = cur.execute("SELECT value FROM meta WHERE key = ?", (position_key,)).fetchone()
+    assert row[0] == position_value, row
     conn.commit()
     cur.execute("DELETE FROM reviews WHERE unit_id = ?", ("chinese/bx1/u1/shu-dao-nan/s1",))
     conn.commit()
@@ -136,6 +147,7 @@ def main():
     assert row[0] == 0, row
     print("PASS schema.sql 基本 CRUD、INSERT OR REPLACE、ORDER BY/LIMIT 与事务冒烟通过")
     print("PASS 复习单元查询与复习记录写入/读出（listReviewUnits/recordReview/listReviews）冒烟通过")
+    print("PASS 推进位置落在现有 meta 键值表（每篇作品一行）冒烟通过")
     return 0
 
 

@@ -195,8 +195,10 @@ public class MainActivity extends Activity {
                         final LearningStateFile file = LearningStateFile.parse(stripBom(text));
                         db.importState(file);
                         int errors = file.characterErrors == null ? 0 : file.characterErrors.size();
+                        int positions = file.walkPositions == null ? 0 : file.walkPositions.size();
                         final String message = "已导入学习状态：复习记录 " + file.reviews.size()
                             + " 条，错字 " + errors + " 条"
+                            + (positions > 0 ? "，推进位置 " + positions + " 条" : "")
                             + (file.settings != null ? "，含学习者设置。" : "。");
                         runOnUiThread(new Runnable() {
                             public void run() {
@@ -231,6 +233,10 @@ public class MainActivity extends Activity {
                     if (!errors.isEmpty()) {
                         state.characterErrors = errors;
                     }
+                    List<LearningStateFile.WalkPosition> positions = db.listWalkPositions();
+                    if (!positions.isEmpty()) {
+                        state.walkPositions = positions;
+                    }
                     String exportedAt = ISO8601.formatNow();
                     String text = LearningStateFile.serialize(
                         state,
@@ -242,11 +248,13 @@ public class MainActivity extends Activity {
                     writeText(file, text);
                     final int reviewCount = state.reviews.size();
                     final int errorCount = errors.size();
+                    final int positionCount = positions.size();
                     runOnUiThread(new Runnable() {
                         public void run() {
                             refreshSummary();
                             messageView.setText("已导出学习状态到：\n" + file.getAbsolutePath()
-                                + "\n复习记录 " + reviewCount + " 条，错字 " + errorCount + " 条。");
+                                + "\n复习记录 " + reviewCount + " 条，错字 " + errorCount + " 条，推进位置 "
+                                + positionCount + " 条。");
                             shareFile(file, "application/json", "分享学习状态文件");
                         }
                     });

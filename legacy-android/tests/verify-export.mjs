@@ -49,6 +49,29 @@ assert(
 const reconciled = reconcileLearningState(pack, parsed.state);
 assert(reconciled.migrated === false, "现代端 reconcileLearningState 能解析 legacy 导出的全部单元 id");
 
+// 推进位置：旧手机导入后导出，位置经核心库走一圈不丢。
+const legacyPosition = {
+  workId: "chinese/bx1/u1/shu-dao-nan",
+  unitId: "chinese/bx1/u1/shu-dao-nan/s1.a1",
+  updatedAt: "2026-12-20T03:05:00.000Z",
+};
+assert(
+  parsed.state.walkPositions && parsed.state.walkPositions.length === 1,
+  "现代端读出旧手机导出的推进位置",
+);
+assert(
+  parsed.state.walkPositions[0].workId === legacyPosition.workId &&
+    parsed.state.walkPositions[0].unitId === legacyPosition.unitId &&
+    parsed.state.walkPositions[0].updatedAt === legacyPosition.updatedAt,
+  "旧手机导出的推进位置字段完整",
+);
+assert(
+  reconciled.state.walkPositions &&
+    reconciled.state.walkPositions.length === 1 &&
+    reconciled.state.walkPositions[0].unitId === legacyPosition.unitId,
+  "推进位置经现代端内容包对齐后不丢",
+);
+
 const againText = serializeLearningState(reconciled.state, pack, {
   exportedAt: parsed.exportedAt,
   settings: parsed.settings,
@@ -56,6 +79,55 @@ const againText = serializeLearningState(reconciled.state, pack, {
 const again = parseLearningState(againText);
 assert(isDeepStrictEqual(again.state, parsed.state), "导出状态经现代端序列化再解析保持一致");
 assert(isDeepStrictEqual(again.settings, parsed.settings), "设置经现代端 round-trip 保持一致");
+assert(
+  again.state.walkPositions &&
+    again.state.walkPositions.length === 1 &&
+    again.state.walkPositions[0].unitId === legacyPosition.unitId &&
+    again.state.walkPositions[0].updatedAt === legacyPosition.updatedAt,
+  "推进位置经现代端序列化再解析不丢",
+);
+
+// 多设备合并：同一作品的位置取时间戳最新的一条。
+const mergedWithNewerPosition = mergeLearningStates(
+  {
+    schema: "study-app/state@1",
+    reviews: [],
+    walkPositions: [
+      {
+        workId: legacyPosition.workId,
+        unitId: "chinese/bx1/u1/shu-dao-nan/s2",
+        updatedAt: "2026-12-21T03:00:00.000Z",
+      },
+    ],
+  },
+  reconciled.state,
+);
+assert(
+  mergedWithNewerPosition.walkPositions &&
+    mergedWithNewerPosition.walkPositions.length === 1 &&
+    mergedWithNewerPosition.walkPositions[0].unitId === "chinese/bx1/u1/shu-dao-nan/s2",
+  "合并时取时间戳更新的位置",
+);
+const mergedWithOlderPosition = mergeLearningStates(
+  {
+    schema: "study-app/state@1",
+    reviews: [],
+    walkPositions: [
+      {
+        workId: legacyPosition.workId,
+        unitId: "chinese/bx1/u1/shu-dao-nan/s2",
+        updatedAt: "2026-12-19T03:00:00.000Z",
+      },
+    ],
+  },
+  reconciled.state,
+);
+assert(
+  mergedWithOlderPosition.walkPositions &&
+    mergedWithOlderPosition.walkPositions.length === 1 &&
+    mergedWithOlderPosition.walkPositions[0].unitId === legacyPosition.unitId,
+  "合并时保留时间戳更新的旧手机位置",
+);
 
 // legacy 复习闭环导出的学习状态（固定规则 + 真实时间戳）交给现代端导入与重放。
 const legacyReviewText = readFileSync(join(dir, "legacy-review-state.json"), "utf8");
@@ -100,6 +172,14 @@ assert(
 );
 const reconciledLegacy = reconcileLearningState(pack, legacyReview.state);
 assert(reconciledLegacy.migrated === false, "旧手机复习记录的单元 id 均可解析");
+assert(
+  legacyReview.state.walkPositions &&
+    legacyReview.state.walkPositions.length === 1 &&
+    legacyReview.state.walkPositions[0].workId === "chinese/bx1/u1/shu-dao-nan" &&
+    legacyReview.state.walkPositions[0].unitId === legacyS1a1 &&
+    legacyReview.state.walkPositions[0].updatedAt === "2026-12-20T04:01:00.000Z",
+  "旧手机复习闭环导出的学习状态带推进位置",
+);
 
 const mergedWithMain = mergeLearningStates(
   {

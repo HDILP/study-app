@@ -7,11 +7,14 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
 import com.studyapp.legacy.core.ContentPack;
+import com.studyapp.legacy.core.ISO8601;
 import com.studyapp.legacy.core.LearningStateFile;
 import com.studyapp.legacy.core.LearningStateFile.CharacterError;
+import com.studyapp.legacy.core.LearningStateFile.WalkPosition;
 import com.studyapp.legacy.core.LegacySchedule;
 import com.studyapp.legacy.core.ResolvedUnit;
 import com.studyapp.legacy.core.Schema;
+import com.studyapp.legacy.core.WalkPositionStore;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -160,6 +163,13 @@ public class LegacyDatabase extends SQLiteOpenHelper {
                 putMeta(db, "settings.dailyCap", String.valueOf(file.settings.dailyCap));
                 putMeta(db, "settings.errorMarkingEnabled", file.settings.errorMarkingEnabled ? "1" : "0");
             }
+            if (file.walkPositions != null && !file.walkPositions.isEmpty()) {
+                // 同一作品的位置取时间戳最新的一条，时间相同取导入方；已存位置更新则保留。
+                List<WalkPosition> merged = WalkPositionStore.merge(listWalkPositions(), file.walkPositions);
+                for (WalkPosition position : merged) {
+                    saveWalkPosition(position.workId, position.unitId, position.updatedAt);
+                }
+            }
             db.setTransactionSuccessful();
         } finally {
             db.endTransaction();
@@ -306,6 +316,37 @@ public class LegacyDatabase extends SQLiteOpenHelper {
 
     public String getPackJson() {
         return getMetaValue(KEY_PACK_JSON);
+    }
+
+    /** 读出全部推进位置（存在 meta 键值表里），按作品 id 升序。 */
+    public List<WalkPosition> listWalkPositions() {
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor cursor = db.rawQuery("SELECT key, value FROM meta", null);
+        List<WalkPosition> positions = new ArrayList<WalkPosition>();
+        try {
+            while (cursor.moveToNext()) {
+                String key = cursor.getString(0);
+                if (!WalkPositionStore.isPositionKey(key)) {
+                    continue;
+                }
+                WalkPosition position =
+                    WalkPositionStore.decode(WalkPositionStore.workIdOfKey(key), cursor.getString(1));
+                if (position != null) {
+                    positions.add(position);
+                }
+            }
+        } finally {
+            cursor.close();
+        }
+        return WalkPositionStore.sort(positions);
+    }
+
+    /** 写入一条推进位置：同一作品只保留一条（调用方负责先合并）。 */
+    public void saveWalkPosition(String workId, String unitId, String updatedAt) {
+        SQLiteDatabase db = getWritableDatabase();
+        WalkPosition position = new WalkPosition(
+            workId, unitId, ISO8601.normalizeTimestamp(updatedAt, "walkPositions.updatedAt"));
+        putMeta(db, WalkPositionStore.metaKey(position.workId), WalkPositionStore.encode(position));
     }
 
     /** 按 sort_order、unit_id 读出全部复习单元供复习队列使用。 */

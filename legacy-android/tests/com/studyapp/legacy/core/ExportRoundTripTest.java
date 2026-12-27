@@ -111,12 +111,14 @@ public final class ExportRoundTripTest {
                     "{\"unitId\":\"english/yybx1/u1/w001\",\"reviewedAt\":\"2026-12-20T11:10:00+08:00\",\"rating\":\"forgot\"}" +
                     "]," +
                     "\"characterErrors\":[{\"sentenceUnitId\":\"chinese/bx1/u1/shu-dao-nan/s1\",\"charIndex\":1,\"char\":\"吁\",\"markedAt\":\"2026-12-20T11:05:00+08:00\"}]," +
+                    "\"walkPositions\":[{\"workId\":\"chinese/bx1/u1/shu-dao-nan\",\"unitId\":\"chinese/bx1/u1/shu-dao-nan/s1.a1\",\"updatedAt\":\"2026-12-20T11:05:00+08:00\"}]," +
                     "\"settings\":{\"examDate\":\"2026-06-07\",\"dailyCap\":50}" +
                     "}";
                 LearningStateFile file = LearningStateFile.parse(stateText);
                 LearningStateFile.StudyState state = new LearningStateFile.StudyState();
                 state.reviews = file.reviews;
                 state.characterErrors = file.characterErrors;
+                state.walkPositions = file.walkPositions;
                 String exported = LearningStateFile.serialize(
                     state, "gaokao-2026", "2026.1", "2026-12-21T08:00:00+08:00", file.settings);
                 LearningStateFile again = LearningStateFile.parse(exported);
@@ -130,6 +132,13 @@ public final class ExportRoundTripTest {
                 TestSupport.assertEquals("2026-06-07", again.settings.examDate, "考试日期保留");
                 TestSupport.assertEquals(50, again.settings.dailyCap, "每日上限保留");
                 TestSupport.assertTrue(again.settings.errorMarkingEnabled, "错字功能默认开启");
+                TestSupport.assertTrue(again.walkPositions != null, "推进位置保留");
+                TestSupport.assertEquals(1, again.walkPositions.size(), "推进位置数量");
+                TestSupport.assertEquals("chinese/bx1/u1/shu-dao-nan", again.walkPositions.get(0).workId, "位置作品 id");
+                TestSupport.assertEquals(
+                    "chinese/bx1/u1/shu-dao-nan/s1.a1", again.walkPositions.get(0).unitId, "位置复习单元 id");
+                TestSupport.assertEquals(
+                    "2026-12-20T03:05:00.000Z", again.walkPositions.get(0).updatedAt, "位置时间规范化");
                 TestSupport.assertJsonEquals(
                     ConformanceStateTest.project(again),
                     ConformanceStateTest.project(LearningStateFile.parse(LearningStateFile.serialize(
@@ -151,6 +160,7 @@ public final class ExportRoundTripTest {
                 String exported = LearningStateFile.serialize(empty, "minimal", "1.0.0", "2026-12-21T00:00:00.000Z", null);
                 Map<String, Object> parsed = TestSupport.asMap(Json.parse(exported));
                 TestSupport.assertFalse(parsed.containsKey("characterErrors"), "无错字时省略字段");
+                TestSupport.assertFalse(parsed.containsKey("walkPositions"), "无位置时省略字段");
                 TestSupport.assertFalse(parsed.containsKey("settings"), "无设置时省略字段");
                 TestSupport.assertJsonEquals(
                     TestSupport.map(
@@ -189,6 +199,7 @@ public final class ExportRoundTripTest {
         LearningStateFile.StudyState state = new LearningStateFile.StudyState();
         state.reviews = file.reviews;
         state.characterErrors = file.characterErrors;
+        state.walkPositions = file.walkPositions;
         return state;
     }
 
