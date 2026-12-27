@@ -18,14 +18,23 @@
 ## 操作流程
 
 1. 主界面「导入内容包」：选择 `study-app/pack@1` JSON 文件，写入 `works`/`units` 等表。
-2. 主界面「导入学习状态」：选择 `study-app/learning-state@1` 文件，合并导入复习记录、错字与学习者设置（已有的复习记录、错字、设置都会保留）。
+2. 主界面「导入学习状态」：选择 `study-app/learning-state@1` 文件，合并导入复习记录、错字、推进位置与学习者设置（已有的复习记录、错字、设置都会保留）。文件里没有推进位置时照常导入。
 3. 「开始复习」：
    - 读 SQLite 的 `units` 与 `reviews`，用固定规则选出今日队列。
    - 逐条展示提示（句子用上一句或标题作者；注释用词与原句；翻译用原句；单词/短语用中文释义，可附音标与词性）和挖空答案（中文答案把非标点、非空白字符等长遮罩为全角 `＿` 并保留标点与空格；英语单词/短语回忆英文词条，保留空格、其余字符遮罩为半角 `_`）。
    - 学习者在脑中回忆后点击「记得」或「不记得」：立刻显示答案并写入一条带真实时间戳的复习记录，然后点「下一题」。
    - 队列完成显示「今日复习完成！」及本次复习数量；可返回主界面。
    - 无内容包、内容包无单元或今日无到期时给出中文空态提示，不会写入任何记录。
-4. 主界面「导出学习状态」：导出文件（`study-app/learning-state@1`）包含 SQLite 中全部真实复习记录、`pack.id`/`pack.version`、`exportedAt`、导入并保留的 `characterErrors` 与 `settings`。把文件交给现代端导入，现代端会从复习记录重放 FSRS；旧手机的 +4/+1 到期日不会进入现代端调度结果。
+4. 主界面「导出学习状态」：导出文件（`study-app/learning-state@1`）包含 SQLite 中全部真实复习记录、`pack.id`/`pack.version`、`exportedAt`、导入并保留的 `characterErrors`、推进位置 `walkPositions` 与 `settings`。把文件交给现代端导入，现代端会从复习记录重放 FSRS；旧手机的 +4/+1 到期日不会进入现代端调度结果。
+
+## 推进位置
+
+推进位置记「逐篇推进停在哪个复习单元」，随学习状态跨设备传递（见 ADR-0010）。
+
+- 落库用现有的 `meta` 键值表：每篇作品一行，键为 `walk.position.<作品 id>`，值为 `{"unitId":"…","updatedAt":"…"}`。不改 schema、不升数据库版本。
+- 导入时同一作品的位置取 `updatedAt` 最新的一条，时间相同取导入方；已存位置更新则保留。
+- 导出时原样写回 `walkPositions`；没有位置时省略该字段。
+- 重新导入内容包会重建 `units`，位置可能失效；逐篇推进入口按回退规则处理（见工单 03）。
 
 内容包导入与同格式导出是工单 14 对 spec Out of Scope 的具体化：legacy 端需要读取内容包、把单元写入 SQLite 并在导出学习状态时带上 `pack.id`/`pack.version` 才能离线复习与交接，因此有意保留，不视为越界功能。
 
@@ -47,6 +56,7 @@ bash legacy-android/build.sh   # aapt2 -> javac -> d8 -> zipalign -> apksigner�
 - 纯 Java JVM 测试：固定规则（新单元到期、记得 +4 天、不记得/答错 +1 天、到期边界毫秒、多次复习取最后一次、排序与稳定并列、只读）、挖空与提示展示（英语提示中文释义、回忆英文词条并半角挖空）、真实时间戳 round-trip、复习闭环导出 round-trip、内容包保留 `prompt` 与拒绝保留后缀 `.t` 注释。
 - SQLite schema 与复习查询/写入语句仅用 SQLite 3.7.11 支持的语法子集（`legacy-android/tests/check_schema.py` 扫描禁止特性并在 Python sqlite3 中执行冒烟）。
 - 现代端解析旧手机导出的复习记录、与主设备状态合并、重放 FSRS 调度：`packages/core/test/legacy-handoff.test.ts` 与 `legacy-android/tests/verify-export.mjs`。
+- 推进位置在旧手机上的保真：导入读下、同一作品取最新、落 `meta` 键值表、导出原样带回；位置经核心库解析、序列化、内容包对齐与多设备合并走一圈不丢（JVM 测试 + `verify-export.mjs`）。
 - APK 构建成功；`apksigner verify --verbose` 显示 v1 与 v2 签名均为 true；`aapt d badging` 显示 `minSdkVersion=19`。
 
 未验证（沙箱缺少 Android 4.4 真机/模拟器与 adb）：

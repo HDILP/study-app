@@ -91,6 +91,9 @@ public final class LegacyReviewExportTest {
                 state.reviews = stored;
                 state.characterErrors = new ArrayList<LearningStateFile.CharacterError>();
                 state.characterErrors.add(characterError);
+                state.walkPositions = new ArrayList<LearningStateFile.WalkPosition>();
+                state.walkPositions.add(new LearningStateFile.WalkPosition(
+                    "chinese/bx1/u1/shu-dao-nan", s1a1, ISO8601.toIso(click2)));
                 String exportedAt = ISO8601.toIso(click2 + 60000L);
                 String exported = LearningStateFile.serialize(state, pack.id, pack.version, exportedAt, settings);
                 Map<String, Object> exportedMap = TestSupport.asMap(Json.parse(exported));
@@ -115,6 +118,13 @@ public final class LegacyReviewExportTest {
                 TestSupport.assertEquals("2026-06-07", again.settings.examDate, "考试日期保留");
                 TestSupport.assertEquals(50, again.settings.dailyCap, "每日上限保留");
                 TestSupport.assertFalse(again.settings.errorMarkingEnabled, "错字开关保留 false");
+                TestSupport.assertTrue(again.walkPositions != null, "旧手机导出带推进位置");
+                TestSupport.assertEquals(1, again.walkPositions.size(), "推进位置数量");
+                TestSupport.assertEquals(
+                    "chinese/bx1/u1/shu-dao-nan", again.walkPositions.get(0).workId, "位置作品 id");
+                TestSupport.assertEquals(s1a1, again.walkPositions.get(0).unitId, "位置复习单元 id");
+                TestSupport.assertEquals(
+                    ISO8601.toIso(click2), again.walkPositions.get(0).updatedAt, "位置时间戳");
 
                 if (outDir != null && !outDir.isEmpty()) {
                     new File(outDir).mkdirs();

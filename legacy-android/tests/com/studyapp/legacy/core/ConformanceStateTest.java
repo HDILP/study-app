@@ -100,6 +100,16 @@ public final class ConformanceStateTest {
             }
         }
         state.put("characterErrors", errors);
+        if (file.walkPositions != null) {
+            List<Object> positions = new ArrayList<Object>();
+            for (LearningStateFile.WalkPosition position : file.walkPositions) {
+                positions.add(TestSupport.map(
+                    "workId", position.workId,
+                    "unitId", position.unitId,
+                    "updatedAt", position.updatedAt));
+            }
+            state.put("walkPositions", positions);
+        }
         out.put("state", state);
         if (file.settings == null) {
             out.put("settings", null);

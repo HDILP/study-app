@@ -14,6 +14,7 @@ public final class LearningStateFile {
     public String packVersion;
     public List<Review> reviews = new ArrayList<Review>();
     public List<CharacterError> characterErrors;
+    public List<WalkPosition> walkPositions;
     public Settings settings;
 
     public static final class Review {
@@ -46,6 +47,21 @@ public final class LearningStateFile {
         }
     }
 
+    /** 推进位置：某篇作品停在哪个复习单元；合并时同一作品取 updatedAt 最新的一条。 */
+    public static final class WalkPosition {
+        public String workId;
+        public String unitId;
+        public String updatedAt;
+
+        public WalkPosition() {}
+
+        public WalkPosition(String workId, String unitId, String updatedAt) {
+            this.workId = workId;
+            this.unitId = unitId;
+            this.updatedAt = updatedAt;
+        }
+    }
+
     public static final class Settings {
         public String examDate;
         public int dailyCap = 100;
@@ -60,10 +76,11 @@ public final class LearningStateFile {
         }
     }
 
-    /** 应用内部学习状态：characterErrors 为 null 表示文件中没有该字段。 */
+    /** 应用内部学习状态：characterErrors / walkPositions 为 null 表示文件中没有该字段。 */
     public static final class StudyState {
         public List<Review> reviews = new ArrayList<Review>();
         public List<CharacterError> characterErrors;
+        public List<WalkPosition> walkPositions;
     }
 
     private LearningStateFile() {}
@@ -111,6 +128,17 @@ public final class LearningStateFile {
                 file.characterErrors.add(parseCharacterError(errorItems.get(i), "characterErrors[" + i + "]"));
             }
         }
+        if (root.containsKey("walkPositions")) {
+            Object positionsRaw = root.get("walkPositions");
+            if (!(positionsRaw instanceof List)) {
+                throw new LegacyFormatException("walkPositions 必须是数组");
+            }
+            file.walkPositions = new ArrayList<WalkPosition>();
+            List<Object> positionItems = asList(positionsRaw);
+            for (int i = 0; i < positionItems.size(); i++) {
+                file.walkPositions.add(parseWalkPosition(positionItems.get(i), "walkPositions[" + i + "]"));
+            }
+        }
         if (root.containsKey("settings")) {
             file.settings = normalizeSettings(root.get("settings"), "settings");
         }
@@ -134,6 +162,13 @@ public final class LearningStateFile {
                 errors.add(characterErrorToMap(error));
             }
             stateMap.put("characterErrors", errors);
+        }
+        if (state.walkPositions != null) {
+            List<Object> positions = new ArrayList<Object>();
+            for (WalkPosition position : state.walkPositions) {
+                positions.add(walkPositionToMap(position));
+            }
+            stateMap.put("walkPositions", positions);
         }
         Map<String, Object> packMap = new LinkedHashMap<String, Object>();
         packMap.put("id", packId);
@@ -170,6 +205,18 @@ public final class LearningStateFile {
             List<Object> errorItems = asList(errorsRaw);
             for (int i = 0; i < errorItems.size(); i++) {
                 normalizedErrors.add(parseCharacterError(errorItems.get(i), "characterErrors[" + i + "]"));
+            }
+        }
+        List<WalkPosition> normalizedPositions = null;
+        if (stateMap.containsKey("walkPositions")) {
+            Object positionsRaw = stateMap.get("walkPositions");
+            if (!(positionsRaw instanceof List)) {
+                throw new LegacyFormatException("walkPositions 必须是数组");
+            }
+            normalizedPositions = new ArrayList<WalkPosition>();
+            List<Object> positionItems = asList(positionsRaw);
+            for (int i = 0; i < positionItems.size(); i++) {
+                normalizedPositions.add(parseWalkPosition(positionItems.get(i), "walkPositions[" + i + "]"));
             }
         }
 
@@ -217,6 +264,13 @@ public final class LearningStateFile {
                 errorsOut.add(characterErrorToMap(error));
             }
             out.put("characterErrors", errorsOut);
+        }
+        if (normalizedPositions != null) {
+            List<Object> positionsOut = new ArrayList<Object>();
+            for (WalkPosition position : normalizedPositions) {
+                positionsOut.add(walkPositionToMap(position));
+            }
+            out.put("walkPositions", positionsOut);
         }
         if (settings != null) {
             out.put("settings", settingsToMap(settings));
@@ -301,6 +355,26 @@ public final class LearningStateFile {
 
     private static boolean isSingleCodePoint(String value) {
         return value != null && !value.isEmpty() && value.codePointCount(0, value.length()) == 1;
+    }
+
+    private static WalkPosition parseWalkPosition(Object raw, String where) {
+        if (!(raw instanceof Map)) {
+            throw new LegacyFormatException(where + " 必须是对象");
+        }
+        Map<String, Object> map = asMap(raw);
+        WalkPosition position = new WalkPosition();
+        position.workId = requireNonEmptyString(map, "workId", where);
+        position.unitId = requireNonEmptyString(map, "unitId", where);
+        position.updatedAt = requireTimestamp(map, "updatedAt", where + ".updatedAt");
+        return position;
+    }
+
+    private static Map<String, Object> walkPositionToMap(WalkPosition position) {
+        Map<String, Object> map = new LinkedHashMap<String, Object>();
+        map.put("workId", position.workId);
+        map.put("unitId", position.unitId);
+        map.put("updatedAt", position.updatedAt);
+        return map;
     }
 
     private static Settings normalizeSettings(Object raw, String where) {
@@ -389,7 +463,7 @@ public final class LearningStateFile {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> asMap(Object value) {
+    static Map<String, Object> asMap(Object value) {
         return (Map<String, Object>) value;
     }
 

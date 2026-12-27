@@ -15,7 +15,7 @@
 - **学习状态**：导出与导入 `study-app/learning-state@1` 文本，导入时先与当前内容包对齐（`reconcileLearningState`），再做时钟偏差校验（未来记录与 `exportedAt` 的过快/过慢时钟都覆盖）、确认合并并按 `reviewedAt` 等规则合并多设备记录。
 - **一致性套件**：`conformance/` 中的跨实现向量覆盖内容包解析、学习状态解析/序列化、合并调度与时钟校验，参考实现是 `packages/core`，legacy 端复用其中内容包/学习状态/JVM 侧向量。
 - **现代端打包**：`apps/desktop` 是 Tauri v2 的 Windows 桌面壳，`apps/mobile` 是 Capacitor 8 的 Android 壳，都只加载 `apps/web` 的构建产物。
-- **legacy 端**：`legacy-android/` 是 Android 4.4（API 19）原生客户端，不实现 FSRS，按固定 +4/+1 天规则推进，导入内容包与学习状态、导出真实复习记录交给现代端重放。
+- **legacy 端**：`legacy-android/` 是 Android 4.4（API 19）原生客户端，不实现 FSRS，按固定 +4/+1 天规则推进，导入内容包与学习状态、导出真实复习记录交给现代端重放；推进位置用现有的 `meta` 键值表落库，导入时同一作品取时间戳最新的一条，导出时原样带回。
 
 ## 目录
 
