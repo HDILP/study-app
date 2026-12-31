@@ -25,6 +25,7 @@ export function StartPage({ pack, data }: { pack: ContentPack; data: StartPageDa
         </a>
       </nav>
       <nav className="start-secondary" aria-label="其他入口">
+        <a href="#/search">搜索</a>
         <a href="#/typos">错字{data.errorCount > 0 ? ` ${data.errorCount}` : ""}</a>
         <a href="#/settings">设置</a>
         <a href="#/import">导入导出</a>

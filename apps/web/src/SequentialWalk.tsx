@@ -15,6 +15,8 @@ interface SequentialWalkProps {
   pack: ContentPack;
   state: LearningState;
   workId: string;
+  /** 从搜索「查看」进入时定位到的复习单元；定位展示不写推进位置 */
+  locateUnitId?: string;
   errorMarkingEnabled: boolean;
   examDate?: string | null;
   onRate: (unitId: string, rating: Rating) => void;
@@ -27,6 +29,7 @@ export function SequentialWalk({
   pack,
   state,
   workId,
+  locateUnitId,
   errorMarkingEnabled,
   examDate = null,
   onRate,
@@ -38,8 +41,16 @@ export function SequentialWalk({
     () => buildReviewQueue(pack, state, { workId }),
     [pack, state, workId],
   );
-  // 起点是上次停留的复习单元；没有位置或位置失效时按回退规则解析
-  const [index, setIndex] = useState(() => resolveWalkPositionIndex(pack, state, workId));
+  // 起点：搜索定位到的复习单元优先，否则是上次停留的复习单元（失效时按回退规则）
+  const locatedIndex =
+    locateUnitId === undefined
+      ? -1
+      : queue.items.findIndex((item) => item.unitId === locateUnitId);
+  const [index, setIndex] = useState(() =>
+    locatedIndex >= 0 ? locatedIndex : resolveWalkPositionIndex(pack, state, workId),
+  );
+  // 定位展示不写推进位置；之后翻页照常写
+  const [positionWritable, setPositionWritable] = useState(locatedIndex < 0);
   // 评分时快照当前展示的条目与提示，答案揭示期间不因 state 更新导致提示翻转
   const [answered, setAnswered] = useState<WalkAnswered | null>(null);
 
@@ -50,9 +61,9 @@ export function SequentialWalk({
 
   // 每次展示新单元时写入位置；评分不改变位置
   useEffect(() => {
-    if (shownUnitId === null || revealed) return;
+    if (shownUnitId === null || revealed || !positionWritable) return;
     onShowUnit(workId, shownUnitId);
-  }, [shownUnitId, revealed, workId, onShowUnit]);
+  }, [shownUnitId, revealed, positionWritable, workId, onShowUnit]);
 
   if (view === null) {
     return (
@@ -87,6 +98,7 @@ export function SequentialWalk({
       onExit();
       return;
     }
+    setPositionWritable(true);
     setIndex(shownIndex + 1);
     setAnswered(null);
   }
