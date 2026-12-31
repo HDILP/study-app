@@ -1417,3 +1417,337 @@ body {
   align-items: center;
   padding: 20px 34px;
 }
+
+/* ===== 工单 07 =====
+   到期复习页的深色样式：卡片垫实体衬底（scene-plate 同款），评分语义色在深底上重调。
+   复习卡片与复习记录由工单 09 复用，容器统一用 .review-page / .due-main。 */
+
+.due-main {
+  color: #e8eef7;
+}
+
+.review-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(100%, 720px);
+  margin: 0 auto;
+}
+
+.review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.review-title {
+  font-family: var(--serif);
+  font-size: 1.4rem;
+  letter-spacing: 0.1em;
+  color: #eef2f8;
+}
+
+.review-metrics {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.review-metric {
+  color: #c6cfdd;
+  font-size: 0.85rem;
+  background: rgba(6, 9, 16, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  padding: 4px 12px;
+  white-space: nowrap;
+}
+
+.review-notice {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(190, 130, 50, 0.18);
+  border: 1px solid rgba(240, 192, 120, 0.3);
+  color: #f0c078;
+  font-size: 0.9rem;
+}
+
+.review-empty {
+  color: #b9c3d4;
+  padding: 8px 0;
+}
+
+/* 范围抽屉：折叠在页头下方，面板本身是衬底 */
+.review-page .scope-drawer {
+  border-radius: 16px;
+  padding: 10px 16px;
+  color: #c6cfdd;
+}
+
+.review-page .scope-drawer-summary {
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #c6cfdd;
+  padding: 4px 0;
+}
+
+.review-page .scope-drawer-summary:focus-visible {
+  outline: 2px solid #5fd9b0;
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+.review-page .scope-drawer-body {
+  display: grid;
+  gap: 12px;
+  padding: 8px 0 6px;
+}
+
+.review-page .scope-filter {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.review-page .scope-filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.review-page .scope-groups {
+  gap: 12px;
+}
+
+.review-page .scope-book-name {
+  color: #c6cfdd;
+}
+
+.review-page .scope-book-toggle,
+.review-page .scope-unit {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #dbe4f0;
+}
+
+.review-page .scope-book-toggle.selected,
+.review-page .scope-unit.selected {
+  background: rgba(95, 217, 176, 0.18);
+  border-color: rgba(95, 217, 176, 0.45);
+  color: #b6f2dd;
+}
+
+.review-page .scope-book-toggle input,
+.review-page .scope-unit input {
+  accent-color: #5fd9b0;
+}
+
+.review-page .scope-book-toggle:focus-within,
+.review-page .scope-unit:focus-within {
+  outline-color: rgba(95, 217, 176, 0.45);
+}
+
+.review-page .vocab-filter {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.review-page .vocab-filter-label {
+  color: #9fb0c6;
+}
+
+.review-page .vocab-filter-option {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #c6cfdd;
+}
+
+.review-page .vocab-filter-option:hover {
+  color: #eef2f8;
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.review-page .vocab-filter-option.active {
+  background: #5fd9b0;
+  border-color: #5fd9b0;
+  color: #04120c;
+  box-shadow: none;
+}
+
+.review-page .vocab-filter-option:focus-visible {
+  outline-color: rgba(95, 217, 176, 0.45);
+}
+
+/* 复习卡片：衬底压住亮带，文字与控件保持可读 */
+.review-page .cue-card,
+.review-page .cloze-card {
+  background: rgba(6, 9, 16, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 16px;
+  -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  backdrop-filter: blur(14px) saturate(1.15);
+  color: #e8eef7;
+  box-shadow: none;
+}
+
+.review-page .cloze-card.revealed {
+  background: rgba(8, 14, 22, 0.72);
+  border-color: rgba(95, 217, 176, 0.35);
+}
+
+.review-page .label {
+  color: #9fb0c6;
+}
+
+.review-page .cue-title {
+  color: #eef2f8;
+}
+
+.review-page .cue-author {
+  color: #b9c3d4;
+}
+
+.review-page .cue-text {
+  color: #dbe4f0;
+}
+
+.review-page .cloze-text {
+  color: #9fb0c6;
+}
+
+.review-page .answer-text {
+  color: #f4f8fd;
+}
+
+.review-page .recorded {
+  color: #7fe3b8;
+}
+
+.review-page .next-review {
+  color: #b9c3d4;
+}
+
+.review-page .marking-hint {
+  color: #9fb0c6;
+}
+
+.review-page .char-toggle:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.review-page .char-toggle.marked {
+  background: rgba(200, 80, 60, 0.28);
+  border-color: rgba(255, 150, 130, 0.4);
+  color: #ffb0a0;
+}
+
+.review-page .char-toggle:focus-visible {
+  outline-color: rgba(95, 217, 176, 0.45);
+}
+
+.review-page .button.ghost {
+  background: rgba(6, 9, 16, 0.55);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #c6cfdd;
+}
+
+.review-page .button.ghost:hover {
+  background: rgba(12, 20, 30, 0.8);
+  color: #eef2f8;
+}
+
+.review-page .button.remember {
+  background: rgba(47, 140, 100, 0.26);
+  border-color: rgba(120, 220, 180, 0.28);
+  color: #9ff0cc;
+}
+
+.review-page .button.remember:hover {
+  background: rgba(47, 140, 100, 0.38);
+}
+
+.review-page .button.forgot {
+  background: rgba(200, 140, 50, 0.24);
+  border-color: rgba(240, 192, 120, 0.3);
+  color: #f6cc8a;
+}
+
+.review-page .button.forgot:hover {
+  background: rgba(200, 140, 50, 0.36);
+}
+
+.review-page .button.wrong {
+  background: rgba(200, 80, 60, 0.26);
+  border-color: rgba(255, 150, 130, 0.34);
+  color: #ffb0a0;
+}
+
+.review-page .button.wrong:hover {
+  background: rgba(200, 80, 60, 0.38);
+}
+
+.review-page .button.primary {
+  background: #5fd9b0;
+  color: #04120c;
+  box-shadow: none;
+}
+
+.review-page .button.primary:hover:not(:disabled) {
+  background: #7ce6c2;
+}
+
+.review-page .button:focus-visible,
+.review-page summary:focus-visible {
+  outline-color: #5fd9b0;
+}
+
+/* 复习记录折叠在页面底部，全应用只渲染一次 */
+.due-main .review-log {
+  margin-top: 26px;
+  background: rgba(6, 9, 16, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  padding: 12px 18px;
+  color: #b9c3d4;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.due-main .review-log summary {
+  color: #c6cfdd;
+}
+
+.due-main .review-log li {
+  color: #9fb0c6;
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+.due-main .log-unit {
+  color: #c6cfdd;
+}
+
+.due-main .rating-pill.remember {
+  background: rgba(47, 140, 100, 0.26);
+  color: #9ff0cc;
+}
+
+.due-main .rating-pill.forgot {
+  background: rgba(200, 140, 50, 0.24);
+  color: #f6cc8a;
+}
+
+.due-main .rating-pill.wrong {
+  background: rgba(200, 80, 60, 0.26);
+  color: #ffb0a0;
+}
+

@@ -38,10 +38,7 @@ export function MarkableAnswer({
           );
         })}
       </p>
-      <p className="marking-hint">
-        点击写错的字进行标记，再次点击可取消。
-        {markedCount > 0 ? ` 本句已标记 ${markedCount} 个错字。` : ""}
-      </p>
+      {markedCount > 0 && <p className="marking-hint">已标记 {markedCount} 个错字</p>}
     </div>
   );
 }

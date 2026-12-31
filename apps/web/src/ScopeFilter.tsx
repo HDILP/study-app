@@ -1,53 +1,15 @@
 import type { ContentPack } from "@study-app/core";
-import { toggleBookUnits } from "./scopeSelection";
+import { formatScopeSummary, groupUnitsByBook, toggleBookUnits } from "./scopeSelection";
 
 interface ScopeFilterProps {
   pack: ContentPack;
   selectedUnits: readonly string[];
   onChange: (units: string[]) => void;
+  /** 收进抽屉时隐藏自带的标题与范围说明，只保留「全部」与筛选组 */
+  compact?: boolean;
 }
 
-interface UnitOption {
-  readonly key: string;
-  readonly name: string;
-}
-
-interface BookGroup {
-  readonly book: string;
-  readonly bookName: string;
-  readonly units: readonly UnitOption[];
-}
-
-function groupUnitsByBook(pack: ContentPack): BookGroup[] {
-  const unitKeys = Object.keys(pack.units);
-  const groups: BookGroup[] = [];
-  for (const [book, info] of Object.entries(pack.books)) {
-    const prefix = `${book}/`;
-    const units = unitKeys
-      .filter((key) => key.startsWith(prefix))
-      .map((key) => ({ key, name: pack.units[key]?.name ?? key }));
-    if (units.length > 0) {
-      groups.push({ book, bookName: info.name, units });
-    }
-  }
-  return groups;
-}
-
-function formatScopeSummary(pack: ContentPack, selectedUnits: readonly string[]): string {
-  if (selectedUnits.length === 0) return "全部";
-  const selected = new Set(selectedUnits);
-  const names: string[] = [];
-  for (const group of groupUnitsByBook(pack)) {
-    for (const unit of group.units) {
-      if (selected.has(unit.key)) {
-        names.push(`${group.bookName} · ${unit.name}`);
-      }
-    }
-  }
-  return names.length > 0 ? names.join("、") : "全部";
-}
-
-export function ScopeFilter({ pack, selectedUnits, onChange }: ScopeFilterProps) {
+export function ScopeFilter({ pack, selectedUnits, onChange, compact = false }: ScopeFilterProps) {
   const groups = groupUnitsByBook(pack);
   const selected = new Set(selectedUnits);
 
@@ -62,20 +24,32 @@ export function ScopeFilter({ pack, selectedUnits, onChange }: ScopeFilterProps)
   }
 
   return (
-    <section className="scope-filter" aria-labelledby="scope-filter-title">
-      <div className="scope-filter-header">
-        <div>
-          <p className="label" id="scope-filter-title">
-            复习范围
-          </p>
-          <p className="scope-summary" role="status">
-            当前范围：{formatScopeSummary(pack, selectedUnits)}
-          </p>
+    <section
+      className="scope-filter"
+      aria-labelledby={compact ? undefined : "scope-filter-title"}
+      aria-label={compact ? "复习范围" : undefined}
+    >
+      {compact ? (
+        <div className="scope-filter-actions">
+          <button type="button" className="button ghost small" onClick={() => onChange([])}>
+            全部
+          </button>
         </div>
-        <button type="button" className="button ghost small" onClick={() => onChange([])}>
-          全部
-        </button>
-      </div>
+      ) : (
+        <div className="scope-filter-header">
+          <div>
+            <p className="label" id="scope-filter-title">
+              复习范围
+            </p>
+            <p className="scope-summary" role="status">
+              当前范围：{formatScopeSummary(pack, selectedUnits)}
+            </p>
+          </div>
+          <button type="button" className="button ghost small" onClick={() => onChange([])}>
+            全部
+          </button>
+        </div>
+      )}
 
       {groups.length > 0 && (
         <div className="scope-groups">

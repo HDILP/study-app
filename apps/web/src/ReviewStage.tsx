@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import type { ContentPack, LearningState, Rating, ReviewItem } from "@study-app/core";
 import { MarkableAnswer } from "./MarkableAnswer";
 import { maskEnglishAnswer, maskSentence } from "./cloze";
@@ -20,6 +21,8 @@ interface ReviewStageProps {
   readonly errorMarkingEnabled: boolean;
   readonly nextReviewText: string | null;
   readonly nextButtonLabel: string;
+  /** 答案区元素，供揭示时取位置 */
+  readonly answerRef?: Ref<HTMLElement>;
   readonly onChooseRating: (rating: Rating) => void;
   readonly onToggleCharacterError: (sentenceUnitId: string, charIndex: number) => void;
   readonly onNext: () => void;
@@ -35,6 +38,7 @@ export function ReviewStage({
   errorMarkingEnabled,
   nextReviewText,
   nextButtonLabel,
+  answerRef,
   onChooseRating,
   onToggleCharacterError,
   onNext,
@@ -55,7 +59,11 @@ export function ReviewStage({
         <CueBody cue={item.cue} />
       </section>
 
-      <section className={`cloze-card${revealed ? " revealed" : ""}`} aria-label="答案">
+      <section
+        className={`cloze-card${revealed ? " revealed" : ""}`}
+        aria-label="答案"
+        ref={answerRef}
+      >
         <p className="label">{revealed ? "答案" : clozeLabel}</p>
         {revealed ? (
           canMarkErrors && sentenceUnitId ? (
@@ -112,10 +120,6 @@ export function ReviewStage({
           </button>
         </div>
       )}
-
-      <p className="walk-hint">
-        {revealed ? "核对答案后继续。" : "在脑中回忆，再选择你的评分。"}
-      </p>
     </>
   );
 }

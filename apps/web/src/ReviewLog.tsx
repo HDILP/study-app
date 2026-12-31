@@ -8,7 +8,7 @@ interface ReviewLogProps {
 export function ReviewLog({ reviews }: ReviewLogProps) {
   return (
     <details className="review-log">
-      <summary>查看复习记录（{reviews.length}）</summary>
+      <summary>复习记录（{reviews.length}）</summary>
       <ul>
         {[...reviews]
           .reverse()
