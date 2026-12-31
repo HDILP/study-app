@@ -2386,3 +2386,12 @@ body {
   border-color: rgba(255, 255, 255, 0.24);
 }
 
+/* ===== 托管站点水印留白 =====
+   托管平台会在页面右下角注入一个固定的水印药丸（z-index 极高）。有水印时给页面底部留出空间，
+   避免盖住「设置 / 导入导出」等底部控件；本地或打包壳里没有这个元素，样式不生效。 */
+body:has(.minimax-ball-content) .start-page,
+body:has(.minimax-ball-content) .page-main,
+body:has(.minimax-ball-content) .due-main,
+body:has(.minimax-ball-content) .review-page {
+  padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+}
