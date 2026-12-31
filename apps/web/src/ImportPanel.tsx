@@ -77,7 +77,7 @@ export function ImportPanel({ onImport, onCancel }: ImportPanelProps) {
 
         <div className="form-actions">
           <button type="button" className="button primary" disabled={text.trim() === ""} onClick={() => submit(text)}>
-            导入内容包
+            导入
           </button>
           {onCancel && (
             <button type="button" className="button ghost" onClick={onCancel}>

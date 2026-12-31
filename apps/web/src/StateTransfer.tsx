@@ -80,10 +80,10 @@ export function StateTransfer({ canExport, onExport, onImport }: StateTransferPr
           title={canExport ? undefined : "请先导入内容包"}
           onClick={handleExport}
         >
-          导出学习状态
+          导出
         </button>
         <label htmlFor="state-file" className="button ghost small as-label">
-          导入学习状态
+          导入
         </label>
         <input
           id="state-file"
@@ -96,9 +96,6 @@ export function StateTransfer({ canExport, onExport, onImport }: StateTransferPr
       {pendingConfirm && (
         <div className="warning-banner" role="alert">
           <p>{pendingConfirm.warning}</p>
-          <p className="warning-hint">
-            请先校正设备时钟后重新导出；如确认要继续，请点击下方按钮导入。
-          </p>
           <div className="state-transfer-actions">
             <button
               type="button"

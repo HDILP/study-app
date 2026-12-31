@@ -239,9 +239,16 @@ export default function App() {
         ) : (
           <div className="app-shell">
             <div className="page-bar">
-              <a className="back-link" href="#/">
-                ← 起始页
-              </a>
+              {/* 逐篇推进从作品列表进来，返回也回作品列表；其余页面回起始页。单一一处返回。 */}
+              {route.kind === "walk" ? (
+                <a className="back-link" href="#/works">
+                  ← 作品列表
+                </a>
+              ) : (
+                <a className="back-link" href="#/">
+                  ← 起始页
+                </a>
+              )}
             </div>
             {/* 到期复习走深色场景样式；其余页面直接落在深色场景里 */}
             <main className={route.kind === "due" ? "due-main" : "page-main"}>
