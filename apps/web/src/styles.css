@@ -140,10 +140,6 @@ p {
   margin: 0;
 }
 
-.warning-banner .warning-hint {
-  margin-top: 4px;
-}
-
 .warning-banner .state-transfer-actions {
   justify-content: flex-end;
   margin-top: 8px;
@@ -237,8 +233,9 @@ p {
 .button:focus-visible,
 .back-link:focus-visible,
 textarea:focus-visible,
-summary:focus-visible {
-  outline: 3px solid rgba(168, 63, 47, 0.35);
+summary:focus-visible,
+a:focus-visible {
+  outline: 2px solid #5fd9b0;
   outline-offset: 2px;
 }
 
@@ -451,18 +448,22 @@ summary:focus-visible {
   flex-wrap: wrap;
 }
 
+/* 复习记录折叠在页面底部，全应用只渲染一次；样式自成一档，放在哪一页都成立。 */
 .review-log {
   margin-top: 26px;
-  background: rgba(255, 253, 248, 0.65);
-  border: 1px solid var(--line);
+  background: rgba(6, 9, 16, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 14px;
   padding: 12px 18px;
+  color: #b9c3d4;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
 
 .review-log summary {
   cursor: pointer;
   font-weight: 600;
-  color: var(--ink-soft);
+  color: #c6cfdd;
   font-size: 0.9rem;
 }
 
@@ -480,8 +481,8 @@ summary:focus-visible {
   gap: 10px;
   align-items: center;
   font-size: 0.82rem;
-  color: var(--muted);
-  border-top: 1px dashed var(--line);
+  color: #9fb0c6;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
   padding-top: 8px;
 }
 
@@ -492,7 +493,7 @@ summary:focus-visible {
 
 .log-unit {
   font-family: "SFMono-Regular", Consolas, monospace;
-  color: var(--ink-soft);
+  color: #c6cfdd;
   overflow-wrap: anywhere;
 }
 
@@ -506,18 +507,18 @@ summary:focus-visible {
 }
 
 .rating-pill.remember {
-  background: var(--green-soft);
-  color: var(--green);
+  background: rgba(47, 140, 100, 0.26);
+  color: #9ff0cc;
 }
 
 .rating-pill.forgot {
-  background: var(--amber-soft);
-  color: var(--amber);
+  background: rgba(200, 140, 50, 0.24);
+  color: #f6cc8a;
 }
 
 .rating-pill.wrong {
-  background: var(--accent-soft);
-  color: var(--accent-strong);
+  background: rgba(200, 80, 60, 0.26);
+  color: #ffb0a0;
 }
 
 
@@ -908,13 +909,6 @@ summary:focus-visible {
   font-size: 0.86rem;
 }
 
-.walk-hint {
-  margin-top: 14px;
-  color: var(--muted);
-  font-size: 0.84rem;
-  text-align: center;
-}
-
 .vocab-list {
   margin: 0 0 18px;
   padding: 10px 16px;
@@ -1160,6 +1154,16 @@ summary:focus-visible {
     padding: 18px;
   }
 
+  /* 导入页两块（内容包、学习状态）窄屏下同宽同内距，间距与列表页一致。 */
+  .import-page .import-card,
+  .state-transfer {
+    padding: 18px;
+  }
+
+  .state-transfer {
+    margin-top: 16px;
+  }
+
   .cloze-text,
   .answer-text {
     font-size: 1.3rem;
@@ -1281,21 +1285,17 @@ body {
 }
 
 .page-bar .back-link {
-  color: #b9c3d4;
+  color: #c6cfdd;
+  background: rgba(5, 8, 14, 0.5);
+  border-radius: 999px;
+  padding: 4px 12px;
+  margin-bottom: 0;
 }
 
 .page-bar .review-count {
   color: #c6cfdd;
   background: rgba(6, 9, 16, 0.5);
   border-color: rgba(255, 255, 255, 0.12);
-}
-
-/* 工单 07/08/10 之前的临时兜底：现有页面仍是浅色样式，垫一层纸色底保证可读。 */
-.legacy-surface {
-  background: var(--paper);
-  color: var(--ink);
-  border-radius: 20px;
-  padding: 22px 20px 40px;
 }
 
 .start-page {
@@ -1346,7 +1346,7 @@ body {
   position: absolute;
   inset: -48px -40px;
   z-index: -1;
-  background: rgba(5, 8, 14, 0.8);
+  background: rgba(5, 8, 14, 0.66);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   /* 椭圆衬底在元素边界之前就完全淡出，边缘化开，不留矩形边界。 */
@@ -1392,8 +1392,11 @@ body {
 }
 
 .start-secondary a {
-  color: #b9c3d4;
+  color: #dbe3ef;
   text-decoration: none;
+  background: rgba(5, 8, 14, 0.74);
+  border-radius: 999px;
+  padding: 4px 12px;
 }
 
 .start-secondary a:hover,
@@ -1541,27 +1544,19 @@ body {
 
 .works-page .button.primary,
 .walk-page .button.primary {
-  background: #2f7d68;
+  background: #2a7360;
   color: #f2fbf7;
   box-shadow: none;
 }
 
 .works-page .button.primary:hover,
 .walk-page .button.primary:hover {
-  background: #276a58;
+  background: #236152;
 }
 
 /* 逐篇推进 */
 .walk-page {
   color: #eef2f8;
-}
-
-.walk-page .back-link {
-  color: #b9c3d4;
-}
-
-.walk-page .back-link:hover {
-  color: #8ee6c7;
 }
 
 .walk-page .walk-header h2 {
@@ -1627,9 +1622,9 @@ body {
 }
 
 .walk-page .button.remember {
-  background: rgba(47, 143, 119, 0.24);
-  color: #8ee6c7;
-  border-color: rgba(95, 217, 176, 0.34);
+  background: rgba(22, 78, 62, 0.62);
+  color: #a8f2d5;
+  border-color: rgba(95, 217, 176, 0.4);
 }
 
 .walk-page .button.remember:hover {
@@ -1637,9 +1632,9 @@ body {
 }
 
 .walk-page .button.forgot {
-  background: rgba(196, 132, 44, 0.22);
-  color: #f0c78a;
-  border-color: rgba(240, 199, 138, 0.32);
+  background: rgba(88, 58, 14, 0.62);
+  color: #ffe3b6;
+  border-color: rgba(240, 199, 138, 0.42);
 }
 
 .walk-page .button.forgot:hover {
@@ -1647,9 +1642,9 @@ body {
 }
 
 .walk-page .button.wrong {
-  background: rgba(198, 80, 60, 0.26);
-  color: #f3b5a6;
-  border-color: rgba(243, 181, 166, 0.34);
+  background: rgba(94, 31, 23, 0.62);
+  color: #ffcfc3;
+  border-color: rgba(243, 181, 166, 0.44);
 }
 
 .walk-page .button.wrong:hover {
@@ -1821,8 +1816,14 @@ body {
 
 .settings-page .button:focus-visible,
 .import-page .button:focus-visible,
-.state-transfer .button:focus-visible,
-.import-page .file-picker .as-label:focus-within {
+.state-transfer .button:focus-visible {
+  outline: 2px solid #5fd9b0;
+  outline-offset: 2px;
+}
+
+/* 选文件的按钮是 label，真正的 input 被视觉隐藏：焦点落在 input 上时把焦点环画在 label 上。 */
+.import-page .file-picker:has(input:focus-visible) .as-label,
+.state-transfer .state-transfer-actions:has(input:focus-visible) .as-label {
   outline: 2px solid #5fd9b0;
   outline-offset: 2px;
 }
@@ -2069,7 +2070,7 @@ body {
 }
 
 .review-page .vocab-filter-label {
-  color: #9fb0c6;
+  color: #cdd6e4;
 }
 
 .review-page .vocab-filter-option {
@@ -2184,9 +2185,9 @@ body {
 }
 
 .review-page .button.forgot {
-  background: rgba(200, 140, 50, 0.24);
-  border-color: rgba(240, 192, 120, 0.3);
-  color: #f6cc8a;
+  background: rgba(122, 82, 22, 0.42);
+  border-color: rgba(240, 192, 120, 0.38);
+  color: #ffe0b0;
 }
 
 .review-page .button.forgot:hover {
@@ -2194,9 +2195,9 @@ body {
 }
 
 .review-page .button.wrong {
-  background: rgba(200, 80, 60, 0.26);
-  border-color: rgba(255, 150, 130, 0.34);
-  color: #ffb0a0;
+  background: rgba(136, 46, 34, 0.44);
+  border-color: rgba(255, 150, 130, 0.42);
+  color: #ffcabd;
 }
 
 .review-page .button.wrong:hover {
@@ -2216,46 +2217,6 @@ body {
 .review-page .button:focus-visible,
 .review-page summary:focus-visible {
   outline-color: #5fd9b0;
-}
-
-/* 复习记录折叠在页面底部，全应用只渲染一次 */
-.due-main .review-log {
-  margin-top: 26px;
-  background: rgba(6, 9, 16, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 14px;
-  padding: 12px 18px;
-  color: #b9c3d4;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-
-.due-main .review-log summary {
-  color: #c6cfdd;
-}
-
-.due-main .review-log li {
-  color: #9fb0c6;
-  border-top-color: rgba(255, 255, 255, 0.08);
-}
-
-.due-main .log-unit {
-  color: #c6cfdd;
-}
-
-.due-main .rating-pill.remember {
-  background: rgba(47, 140, 100, 0.26);
-  color: #9ff0cc;
-}
-
-.due-main .rating-pill.forgot {
-  background: rgba(200, 140, 50, 0.24);
-  color: #f6cc8a;
-}
-
-.due-main .rating-pill.wrong {
-  background: rgba(200, 80, 60, 0.26);
-  color: #ffb0a0;
 }
 
 /* ===== 工单 09 ===== */

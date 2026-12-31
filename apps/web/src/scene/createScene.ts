@@ -92,10 +92,26 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 
 /** 创建场景控制器。WebGL 不可用时返回 null，由调用方退化为 CSS 渐变。 */
 export function createScene(canvas: HTMLCanvasElement, options: CreateSceneOptions = {}): SceneController | null {
+  // 先自己探测上下文再交给 three：没有 WebGL 时 three 会打一条控制台错误，直接返回 null 更干净。
+  const attrs: WebGLContextAttributes = {
+    antialias: false,
+    alpha: false,
+    powerPreference: "high-performance",
+  };
+  let context: WebGL2RenderingContext | WebGLRenderingContext | null = null;
+  try {
+    context =
+      (canvas.getContext("webgl2", attrs) as WebGL2RenderingContext | null) ??
+      (canvas.getContext("webgl", attrs) as WebGLRenderingContext | null);
+  } catch {
+    context = null;
+  }
+  if (!context) return null;
   let renderer: WebGLRenderer;
   try {
     renderer = new WebGLRenderer({
       canvas,
+      context,
       antialias: false,
       alpha: false,
       powerPreference: "high-performance",

@@ -68,9 +68,6 @@ export function SequentialWalk({
   if (view === null) {
     return (
       <section className="walk-page" aria-labelledby="walk-title">
-        <button type="button" className="back-link" onClick={onExit}>
-          ← 返回作品列表
-        </button>
         <p className="empty-state">这篇作品还没有复习单元。</p>
       </section>
     );
@@ -105,10 +102,6 @@ export function SequentialWalk({
 
   return (
     <section className="walk-page" aria-labelledby="walk-title">
-      <button type="button" className="back-link" onClick={onExit}>
-        ← 返回作品列表
-      </button>
-
       <header className="walk-header">
         <div>
           <h2 id="walk-title">{queue.work.title}</h2>
