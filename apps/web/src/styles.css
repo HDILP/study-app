@@ -1418,6 +1418,244 @@ body {
   padding: 20px 34px;
 }
 
+/* ===== 工单 08 ===== */
+
+/* 作品列表 */
+.works-page {
+  display: grid;
+  gap: 18px;
+  color: #eef2f8;
+}
+
+.works-title {
+  font-family: var(--serif);
+  font-size: 1.65rem;
+  letter-spacing: 0.04em;
+  color: #eef2f8;
+}
+
+.works-empty {
+  color: #c6cfdd;
+}
+
+.works-page .work-list {
+  display: grid;
+  gap: 16px;
+}
+
+.works-page .work-card {
+  display: grid;
+  gap: 14px;
+  padding: 20px 22px;
+  background: rgba(6, 9, 16, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+
+.works-page .work-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.works-page .work-header h3 {
+  font-family: var(--serif);
+  font-size: 1.3rem;
+  letter-spacing: 0.04em;
+  color: #f2f6fb;
+}
+
+.works-page .work-author {
+  color: #b6c2d4;
+  font-size: 0.88rem;
+}
+
+.works-page .work-meta {
+  color: #b6c2d4;
+  font-size: 0.78rem;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.works-page .work-preview {
+  margin: 0;
+  padding: 0 0 0 1.2em;
+  display: grid;
+  gap: 4px;
+  font-family: var(--serif);
+  font-size: 1rem;
+  line-height: 1.7;
+  color: #dbe3ef;
+}
+
+.works-page .work-preview li::marker {
+  color: #7f8ea6;
+  font-family: var(--sans);
+  font-size: 0.78rem;
+}
+
+.works-page .work-preview.entries {
+  list-style: none;
+  padding: 0;
+  font-family: var(--sans);
+  font-size: 0.95rem;
+}
+
+.works-page .work-preview.entries li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.works-page .work-preview .term {
+  font-family: var(--serif);
+  font-weight: 600;
+  color: #f2f6fb;
+}
+
+.works-page .work-preview .meaning {
+  color: #aebbd0;
+  font-size: 0.9rem;
+}
+
+.works-page .work-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.works-page .work-position {
+  color: #c6cfdd;
+  font-size: 0.9rem;
+}
+
+.works-page .button.primary,
+.walk-page .button.primary {
+  background: #2f7d68;
+  color: #f2fbf7;
+  box-shadow: none;
+}
+
+.works-page .button.primary:hover,
+.walk-page .button.primary:hover {
+  background: #276a58;
+}
+
+/* 逐篇推进 */
+.walk-page {
+  color: #eef2f8;
+}
+
+.walk-page .back-link {
+  color: #b9c3d4;
+}
+
+.walk-page .back-link:hover {
+  color: #8ee6c7;
+}
+
+.walk-page .walk-header h2 {
+  color: #f2f6fb;
+}
+
+.walk-page .work-author {
+  color: #b6c2d4;
+  font-size: 0.88rem;
+}
+
+.walk-page .step-counter {
+  color: #c6cfdd;
+  background: rgba(6, 9, 16, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.walk-page .cue-card,
+.walk-page .cloze-card {
+  background: rgba(6, 9, 16, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: none;
+  color: #eef2f8;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.walk-page .cloze-card.revealed {
+  background: rgba(8, 18, 20, 0.72);
+  border-color: rgba(95, 217, 176, 0.4);
+}
+
+.walk-page .label {
+  color: #9fb0c8;
+}
+
+.walk-page .cue-title {
+  color: #f2f6fb;
+}
+
+.walk-page .cue-author {
+  color: #b6c2d4;
+}
+
+.walk-page .cue-text {
+  color: #dbe3ef;
+}
+
+.walk-page .cloze-text {
+  color: #93a2b8;
+}
+
+.walk-page .answer-text {
+  color: #f2f6fb;
+}
+
+.walk-page .recorded {
+  color: #5fd9b0;
+}
+
+.walk-page .next-review {
+  color: #c6cfdd;
+}
+
+.walk-page .button.remember {
+  background: rgba(47, 143, 119, 0.24);
+  color: #8ee6c7;
+  border-color: rgba(95, 217, 176, 0.34);
+}
+
+.walk-page .button.remember:hover {
+  background: rgba(47, 143, 119, 0.36);
+}
+
+.walk-page .button.forgot {
+  background: rgba(196, 132, 44, 0.22);
+  color: #f0c78a;
+  border-color: rgba(240, 199, 138, 0.32);
+}
+
+.walk-page .button.forgot:hover {
+  background: rgba(196, 132, 44, 0.34);
+}
+
+.walk-page .button.wrong {
+  background: rgba(198, 80, 60, 0.26);
+  color: #f3b5a6;
+  border-color: rgba(243, 181, 166, 0.34);
+}
+
+.walk-page .button.wrong:hover {
+  background: rgba(198, 80, 60, 0.38);
+}
+
 /* ===== 工单 10 ===== */
 
 /* 错字 / 设置 / 导入导出：不再垫在 legacy-surface 上，直接落在深色场景里。 */

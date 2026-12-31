@@ -28,6 +28,7 @@ import {
 } from "./settings";
 import { importLearningStateText } from "./stateImport";
 import { buildStartPageData } from "./startPage";
+import { recordWalkPosition } from "./walkPosition";
 import {
   loadContentPack,
   loadLearningState,
@@ -157,6 +158,13 @@ export default function App() {
     );
   }
 
+  function handleShowUnit(workId: string, unitId: string) {
+    const nextState = recordWalkPosition(stateRef.current, workId, unitId, new Date());
+    if (nextState !== stateRef.current) {
+      commitState(nextState);
+    }
+  }
+
   function handleSaveSettings(next: ResolvedStudySettings) {
     saveSettings(next);
     setSettings(normalizeStudySettings(next));
@@ -234,16 +242,8 @@ export default function App() {
                 ← 起始页
               </a>
             </div>
-            {/* 到期复习已是深色场景样式；逐篇推进与作品列表暂垫浅底，其余页面落在深色场景里 */}
-            <main
-              className={
-                route.kind === "due"
-                  ? "due-main"
-                  : route.kind === "works" || route.kind === "walk"
-                    ? "legacy-surface"
-                    : "page-main"
-              }
-            >
+            {/* 到期复习走深色场景样式；其余页面直接落在深色场景里 */}
+            <main className={route.kind === "due" ? "due-main" : "page-main"}>
               {route.kind === "due" && pack && dueQueue && (
                 <>
                   <DueReview
@@ -265,6 +265,7 @@ export default function App() {
               {route.kind === "works" && pack && (
                 <WorksPage
                   pack={pack}
+                  state={state}
                   works={works}
                   onOpenWork={(workId) => navigate({ kind: "walk", workId })}
                 />
@@ -279,6 +280,7 @@ export default function App() {
                   examDate={settings.examDate}
                   onRate={handleRate}
                   onToggleCharacterError={handleToggleCharacterError}
+                  onShowUnit={handleShowUnit}
                   onExit={() => navigate({ kind: "works" })}
                 />
               )}

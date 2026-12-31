@@ -177,17 +177,21 @@ describe("注释与翻译在 Web 视图中的展示", () => {
     expect(html).not.toContain("啊呀呀，多么高峻！");
   });
 
-  it("作品卡片展示作品包含的注释与译文数量", () => {
+  it("作品卡片展示教材单元与前 3 句预览，不再堆数量说明", () => {
     const pack = createPack();
     const html = renderToStaticMarkup(
       createElement(WorksPage, {
         pack,
+        state: createEmptyState(),
         works: listWorks(pack),
         onOpenWork: () => {},
       }),
     );
-    expect(html).toContain("共 2 句");
-    expect(html).toContain("3 条注释");
-    expect(html).toContain("1 句译文");
+    expect(html).toContain("统编版必修上册 · 第一单元");
+    expect(html).toContain("噫吁嚱，危乎高哉！");
+    expect(html).toContain("蜀道之难，难于上青天。");
+    expect(html).toContain("开始");
+    expect(html).not.toContain("条注释");
+    expect(html).not.toContain("句译文");
   });
 });
