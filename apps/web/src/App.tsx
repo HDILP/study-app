@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  daysUntilExam,
   listWorks,
   recordReview,
   serializeLearningState,
@@ -20,10 +19,10 @@ import { StartEmpty, StartPage } from "./StartPage";
 import { StateTransfer, type StateImportResult } from "./StateTransfer";
 import { WorksPage } from "./WorksPage";
 import { buildDueQueue, type VocabKindSelection } from "./dueQueue";
+import type { RevealPoint } from "./dueReviewView";
 import { preparePackImport } from "./packImport";
 import { START_ROUTE, parseRoute, routeHref, routeScene, type Route } from "./route";
 import {
-  formatExamCountdown,
   normalizeStudySettings,
   type ResolvedStudySettings,
 } from "./settings";
@@ -65,6 +64,8 @@ export default function App() {
   const [route, setRoute] = useState<Route>(() => parseRoute(readHash()));
   const [dueScopeUnits, setDueScopeUnits] = useState<string[]>([]);
   const [vocabKind, setVocabKind] = useState<VocabKindSelection>("all");
+  // 到期复习揭示答案时亮一下场景：seq 每次揭示自增，作为 SceneLayer 的 revealKey
+  const [reviewReveal, setReviewReveal] = useState<{ seq: number; at: RevealPoint } | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -98,7 +99,10 @@ export default function App() {
   }
 
   const works = useMemo(() => (pack ? listWorks(pack) : []), [pack]);
-  const examText = formatExamCountdown(daysUntilExam(new Date(), settings.examDate));
+  const routeKey = routeHref(route);
+  useEffect(() => {
+    setReviewReveal(null);
+  }, [routeKey]);
   const dueQueue = useMemo(() => {
     if (!pack) return null;
     return buildDueQueue(pack, state, settings, dueScopeUnits, vocabKind, new Date());
@@ -142,6 +146,16 @@ export default function App() {
       new Date(),
     );
     commitState(nextState);
+  }
+
+  function handleReviewReveal(at: RevealPoint | null) {
+    setReviewReveal((prev) =>
+      at === null
+        ? prev === null
+          ? prev
+          : null
+        : { seq: (prev?.seq ?? 0) + 1, at },
+    );
   }
 
   function handleShowUnit(workId: string, unitId: string) {
@@ -208,7 +222,12 @@ export default function App() {
 
   return (
     <>
-      <SceneLayer state={routeScene(route)} contentRef={contentRef} />
+      <SceneLayer
+        state={route.kind === "due" && reviewReveal ? "revealed" : routeScene(route)}
+        revealKey={reviewReveal?.seq}
+        revealAt={reviewReveal?.at}
+        contentRef={contentRef}
+      />
       <div className="app-root scene-content" ref={contentRef}>
         {route.kind === "start" ? (
           pack && startData ? (
@@ -222,13 +241,9 @@ export default function App() {
               <a className="back-link" href="#/">
                 ← 起始页
               </a>
-              {route.kind === "due" && examText && <span className="review-count">{examText}</span>}
-              {route.kind === "due" && pack && dueQueue && (
-                <span className="review-count">当前积压 {dueQueue.backlog ?? 0}</span>
-              )}
             </div>
-            {/* 工单 07 之前的临时兜底：到期复习仍是浅色样式，垫一层浅底；其余页面直接落在深色场景里 */}
-            <main className={route.kind === "due" ? "legacy-surface" : "page-main"}>
+            {/* 到期复习走深色场景样式；其余页面直接落在深色场景里 */}
+            <main className={route.kind === "due" ? "due-main" : "page-main"}>
               {route.kind === "due" && pack && dueQueue && (
                 <>
                   <DueReview
@@ -242,7 +257,7 @@ export default function App() {
                     onVocabKindChange={setVocabKind}
                     onRate={handleRate}
                     onToggleCharacterError={handleToggleCharacterError}
-                    onOpenWorks={() => navigate({ kind: "works" })}
+                    onReveal={handleReviewReveal}
                   />
                   {reviewLog}
                 </>
