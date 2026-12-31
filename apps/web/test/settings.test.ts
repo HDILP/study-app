@@ -4,6 +4,7 @@ import {
   DEFAULT_STUDY_SETTINGS,
   formatExamCountdown,
   normalizeStudySettings,
+  validateSettingsForm,
 } from "../src/settings";
 
 describe("学习设置", () => {
@@ -39,5 +40,32 @@ describe("学习设置", () => {
     expect(formatExamCountdown(12)).toBe("距离考试还有 12 天");
     expect(formatExamCountdown(0)).toContain("今天考试");
     expect(formatExamCountdown(-3)).toBe("考试已结束（已过 3 天）");
+  });
+
+  it("设置表单校验：合法输入返回规范化设置，非法输入返回错误", () => {
+    expect(
+      validateSettingsForm({ examDate: " 2026-06-07 ", dailyCap: " 30 ", errorMarkingEnabled: false }),
+    ).toEqual({
+      ok: true,
+      settings: { examDate: "2026-06-07", dailyCap: 30, errorMarkingEnabled: false },
+    });
+    expect(
+      validateSettingsForm({ examDate: "  ", dailyCap: "100", errorMarkingEnabled: true }),
+    ).toEqual({
+      ok: true,
+      settings: { examDate: null, dailyCap: 100, errorMarkingEnabled: true },
+    });
+    expect(
+      validateSettingsForm({ examDate: "2026/06/07", dailyCap: "30", errorMarkingEnabled: true }),
+    ).toEqual({ ok: false, error: "考试日期格式不正确，应为 YYYY-MM-DD" });
+    expect(
+      validateSettingsForm({ examDate: "", dailyCap: "0", errorMarkingEnabled: true }),
+    ).toEqual({ ok: false, error: "每日上限必须是正整数" });
+    expect(
+      validateSettingsForm({ examDate: "", dailyCap: "2.5", errorMarkingEnabled: true }),
+    ).toEqual({ ok: false, error: "每日上限必须是正整数" });
+    expect(
+      validateSettingsForm({ examDate: "", dailyCap: "  ", errorMarkingEnabled: true }),
+    ).toEqual({ ok: false, error: "每日上限必须是正整数" });
   });
 });

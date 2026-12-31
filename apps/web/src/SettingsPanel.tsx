@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  isValidExamDate,
-  normalizeStudySettings,
+  validateSettingsForm,
   type ResolvedStudySettings,
 } from "./settings";
 
@@ -31,34 +30,31 @@ export function SettingsPanel({ settings, onSave }: SettingsPanelProps) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const trimmedExamDate = examDate.trim();
-    if (trimmedExamDate !== "" && !isValidExamDate(trimmedExamDate)) {
+    const result = validateSettingsForm({ examDate, dailyCap, errorMarkingEnabled });
+    if (!result.ok) {
       setSavedSignature(null);
-      setError("考试日期格式不正确，应为 YYYY-MM-DD");
-      return;
-    }
-    const parsedCap = Number(dailyCap);
-    if (dailyCap.trim() === "" || !Number.isInteger(parsedCap) || parsedCap < 1) {
-      setSavedSignature(null);
-      setError("每日上限必须是正整数");
+      setError(result.error);
       return;
     }
     setError(null);
-    const next = normalizeStudySettings({
-      examDate: trimmedExamDate === "" ? null : trimmedExamDate,
-      dailyCap: parsedCap,
-      errorMarkingEnabled,
-    });
-    onSave(next);
+    onSave(result.settings);
     setSavedSignature(
-      JSON.stringify([next.examDate, next.dailyCap, next.errorMarkingEnabled]),
+      JSON.stringify([
+        result.settings.examDate,
+        result.settings.dailyCap,
+        result.settings.errorMarkingEnabled,
+      ]),
     );
   }
 
   return (
-    <details className="settings-panel">
-      <summary className="settings-toggle">设置</summary>
-      <form className="settings-form" onSubmit={handleSubmit}>
+    <section className="settings-page" aria-labelledby="settings-title">
+      <header className="page-heading">
+        <h2 id="settings-title" className="page-title">
+          设置
+        </h2>
+      </header>
+      <form className="settings-form scene-plate" onSubmit={handleSubmit}>
         <div className="settings-field">
           <label htmlFor="settings-exam-date">考试日期</label>
           <div className="settings-inline">
@@ -113,6 +109,6 @@ export function SettingsPanel({ settings, onSave }: SettingsPanelProps) {
           </p>
         )}
       </form>
-    </details>
+    </section>
   );
 }

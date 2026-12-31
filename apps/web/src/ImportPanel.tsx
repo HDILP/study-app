@@ -32,60 +32,59 @@ export function ImportPanel({ onImport, onCancel }: ImportPanelProps) {
   }
 
   return (
-    <section className="import-panel" aria-labelledby="import-title">
-      <div className="panel-heading">
-        <p className="eyebrow">内容包</p>
-        <h2 id="import-title">导入内容包</h2>
-        <p className="muted">
-          选择一个运行时 JSON 内容包文件，或把 JSON 直接粘贴到下面。内容包只保存在这台设备上。
-        </p>
-      </div>
+    <section className="import-page" aria-labelledby="import-title">
+      <header className="page-heading">
+        <h2 id="import-title" className="page-title">
+          内容包
+        </h2>
+      </header>
 
-      <div className="file-picker">
-        <label htmlFor="pack-file" className="button secondary as-label">
-          选择 JSON 文件
-        </label>
-        <input
-          id="pack-file"
-          className="visually-hidden"
-          type="file"
-          accept=".json,application/json"
-          onChange={handleFileChange}
+      <div className="import-card scene-plate">
+        <div className="file-picker">
+          <label htmlFor="pack-file" className="button secondary as-label">
+            选择 JSON 文件
+          </label>
+          <input
+            id="pack-file"
+            className="visually-hidden"
+            type="file"
+            accept=".json,application/json"
+            onChange={handleFileChange}
+          />
+        </div>
+
+        <div className="divider"><span>或粘贴 JSON</span></div>
+
+        <label className="field-label" htmlFor="pack-json">运行时 JSON</label>
+        <textarea
+          id="pack-json"
+          className="json-input"
+          rows={10}
+          spellCheck={false}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            setError(null);
+          }}
+          placeholder={'{\n  "schema": "study-app/pack@1",\n  "id": "minimal",\n  "name": "最小内容包",\n  "version": "1.0.0",\n  "license": "CC0-1.0",\n  "books": { "bx1": { "subject": "chinese", "name": "统编版必修上册" } },\n  "units": { "bx1/u1": { "name": "第一单元" } },\n  "works": [ ... ]\n}'}
         />
-        <span className="muted small">还没有内容包？把下面的示例存成 .json 文件再导入。</span>
-      </div>
 
-      <div className="divider"><span>或粘贴 JSON</span></div>
-
-      <label className="field-label" htmlFor="pack-json">运行时 JSON</label>
-      <textarea
-        id="pack-json"
-        className="json-input"
-        rows={10}
-        spellCheck={false}
-        value={text}
-        onChange={(event) => {
-          setText(event.target.value);
-          setError(null);
-        }}
-        placeholder={'{\n  "schema": "study-app/pack@1",\n  "id": "minimal",\n  "name": "最小内容包",\n  "version": "1.0.0",\n  "license": "CC0-1.0",\n  "books": { "bx1": { "subject": "chinese", "name": "统编版必修上册" } },\n  "units": { "bx1/u1": { "name": "第一单元" } },\n  "works": [ ... ]\n}'}
-      />
-
-      {error && (
-        <p className="error-banner" role="alert">
-          {error}
-        </p>
-      )}
-
-      <div className="form-actions">
-        <button type="button" className="button primary" disabled={text.trim() === ""} onClick={() => submit(text)}>
-          导入内容包
-        </button>
-        {onCancel && (
-          <button type="button" className="button ghost" onClick={onCancel}>
-            取消
-          </button>
+        {error && (
+          <p className="error-banner" role="alert">
+            {error}
+          </p>
         )}
+
+        <div className="form-actions">
+          <button type="button" className="button primary" disabled={text.trim() === ""} onClick={() => submit(text)}>
+            导入内容包
+          </button>
+          {onCancel && (
+            <button type="button" className="button ghost" onClick={onCancel}>
+              取消
+            </button>
+          )}
+        </div>
       </div>
     </section>
   );

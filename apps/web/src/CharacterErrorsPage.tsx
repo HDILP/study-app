@@ -33,23 +33,20 @@ export function CharacterErrorsPage({ pack, state }: CharacterErrorsPageProps) {
   const errors = enumerateErrorUnits(pack, state);
 
   return (
-    <section className="errors-page" aria-labelledby="errors-title">
-      <header className="walk-header">
-        <div>
-          <p className="eyebrow">错字本</p>
-          <h2 id="errors-title">积累的错字</h2>
-        </div>
-        <span className="step-counter">共 {errors.length} 个</span>
+    <section className="typos-page" aria-labelledby="errors-title">
+      <header className="page-heading">
+        <h2 id="errors-title" className="page-title">
+          错字
+        </h2>
+        {errors.length > 0 && <span className="page-count">共 {errors.length} 个</span>}
       </header>
 
       {errors.length === 0 ? (
-        <p className="empty-state">
-          还没有标记过错字。答错时可以在答案里点击写错的字进行标记，标记的字会单独安排复习。
-        </p>
+        <p className="empty-state">还没有标记过错字。</p>
       ) : (
         <ul className="error-list">
           {errors.map((unit) => (
-            <li key={unit.unitId} className="error-card">
+            <li key={unit.unitId} className="error-card scene-plate">
               <div className="error-char" aria-label={`错字：${unit.error.char}`}>
                 {unit.error.char}
               </div>
