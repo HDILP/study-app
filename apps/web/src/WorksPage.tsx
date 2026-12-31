@@ -1,30 +1,29 @@
-import { isVocabularyWork, type ContentPack, type WorkSummary } from "@study-app/core";
+import { useMemo } from "react";
+import type { ContentPack, LearningState, WorkSummary } from "@study-app/core";
+import { buildWorkCards } from "./worksView";
 
 interface WorksPageProps {
   pack: ContentPack;
+  state: LearningState;
   works: WorkSummary[];
   onOpenWork: (workId: string) => void;
 }
 
-export function WorksPage({ pack, works, onOpenWork }: WorksPageProps) {
+export function WorksPage({ pack, state, works, onOpenWork }: WorksPageProps) {
+  const cards = useMemo(() => buildWorkCards(pack, state, works), [pack, state, works]);
   return (
     <section className="works-page" aria-labelledby="works-title">
-      <div className="panel-heading">
-        <p className="eyebrow">{pack.name}</p>
-        <h2 id="works-title">作品</h2>
-        <p className="muted">
-          共 {works.length} 篇。点开一篇，从第一句开始逐篇推进；英语词表点开即可逐条复习。
-        </p>
-      </div>
+      <h2 id="works-title" className="works-title">
+        作品
+      </h2>
 
-      {works.length === 0 && <p className="empty-state">这个内容包里还没有作品。</p>}
+      {cards.length === 0 && <p className="works-empty">这个内容包里还没有作品。</p>}
 
       <div className="work-list">
-        {works.map((work) => {
-          const vocabulary = work.vocabulary;
-          const isVocabulary = isVocabularyWork(work);
+        {cards.map((card) => {
+          const { work } = card;
           return (
-            <article className="work-card" key={work.id}>
+            <article className="work-card scene-plate" key={work.id}>
               <header className="work-header">
                 <div>
                   <h3>{work.title}</h3>
@@ -35,40 +34,34 @@ export function WorksPage({ pack, works, onOpenWork }: WorksPageProps) {
                 </p>
               </header>
 
-              {isVocabulary ? (
-                <ol className="vocab-list" aria-label={`${work.title}的词条`}>
-                  {(vocabulary ?? []).map((entry) => (
-                    <li className="vocab-item" key={entry.anchor}>
-                      <span className="vocab-term">{entry.term}</span>
-                      {entry.phonetic && <span className="vocab-phonetic">{entry.phonetic}</span>}
-                      {entry.pos && <span className="vocab-pos">{entry.pos}</span>}
-                      <span className="vocab-meaning">{entry.meaning}</span>
+              {card.isVocabulary ? (
+                <ol className="work-preview entries" aria-label={`${work.title}的词条`}>
+                  {card.entries.map((entry) => (
+                    <li key={entry.anchor}>
+                      <span className="term">{entry.term}</span>
+                      <span className="meaning">{entry.meaning}</span>
                     </li>
                   ))}
                 </ol>
               ) : (
-                <ol className="sentence-list" aria-label={`${work.title}的句子`}>
-                  {work.sentences.map((sentence, index) => (
+                <ol className="work-preview" aria-label={`${work.title}的句子`}>
+                  {card.sentences.map((sentence, index) => (
                     <li key={index}>{sentence}</li>
                   ))}
                 </ol>
               )}
 
               <div className="work-actions">
-                <button type="button" className="button primary" onClick={() => onOpenWork(work.id)}>
-                  {isVocabulary ? "开始复习" : "开始逐篇推进"}
+                {card.positionLabel && (
+                  <p className="work-position">上次推进到 {card.positionLabel}</p>
+                )}
+                <button
+                  type="button"
+                  className="button primary"
+                  onClick={() => onOpenWork(work.id)}
+                >
+                  {card.positionLabel ? "继续" : "开始"}
                 </button>
-                <span className="muted small">
-                  {isVocabulary ? (
-                    `共 ${(vocabulary ?? []).length} 个词条`
-                  ) : (
-                    <>
-                      共 {work.sentences.length} 句
-                      {work.annotationCount > 0 && ` · ${work.annotationCount} 条注释`}
-                      {work.translationCount > 0 && ` · ${work.translationCount} 句译文`}
-                    </>
-                  )}
-                </span>
               </div>
             </article>
           );

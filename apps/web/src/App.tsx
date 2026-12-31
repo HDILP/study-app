@@ -29,6 +29,7 @@ import {
 } from "./settings";
 import { importLearningStateText } from "./stateImport";
 import { buildStartPageData } from "./startPage";
+import { recordWalkPosition } from "./walkPosition";
 import {
   loadContentPack,
   loadLearningState,
@@ -97,6 +98,8 @@ export default function App() {
   }
 
   const works = useMemo(() => (pack ? listWorks(pack) : []), [pack]);
+  // 作品列表与逐篇推进已重做成深色页面，不再垫浅色底
+  const bareScene = pack !== null && (route.kind === "works" || route.kind === "walk");
   const examText = formatExamCountdown(daysUntilExam(new Date(), settings.examDate));
   const dueQueue = useMemo(() => {
     if (!pack) return null;
@@ -141,6 +144,13 @@ export default function App() {
       new Date(),
     );
     commitState(nextState);
+  }
+
+  function handleShowUnit(workId: string, unitId: string) {
+    const nextState = recordWalkPosition(stateRef.current, workId, unitId, new Date());
+    if (nextState !== stateRef.current) {
+      commitState(nextState);
+    }
   }
 
   function handleSaveSettings(next: ResolvedStudySettings) {
@@ -219,8 +229,8 @@ export default function App() {
                 <span className="review-count">当前积压 {dueQueue.backlog ?? 0}</span>
               )}
             </div>
-            {/* 工单 07/08/10 之前的临时兜底：现有页面是浅色样式，垫一层浅底保证可读 */}
-            <main className="legacy-surface">
+            {/* 工单 07/10 之前的临时兜底：还没重做的页面是浅色样式，垫一层浅底保证可读 */}
+            <main className={bareScene ? "scene-main" : "legacy-surface"}>
               {route.kind === "due" && pack && dueQueue && (
                 <>
                   <DueReview
@@ -240,14 +250,12 @@ export default function App() {
                 </>
               )}
               {route.kind === "works" && pack && (
-                <>
-                  <WorksPage
-                    pack={pack}
-                    works={works}
-                    onOpenWork={(workId) => navigate({ kind: "walk", workId })}
-                  />
-                  {reviewLog}
-                </>
+                <WorksPage
+                  pack={pack}
+                  state={state}
+                  works={works}
+                  onOpenWork={(workId) => navigate({ kind: "walk", workId })}
+                />
               )}
               {route.kind === "walk" && pack && (
                 <SequentialWalk
@@ -259,6 +267,7 @@ export default function App() {
                   examDate={settings.examDate}
                   onRate={handleRate}
                   onToggleCharacterError={handleToggleCharacterError}
+                  onShowUnit={handleShowUnit}
                   onExit={() => navigate({ kind: "works" })}
                 />
               )}

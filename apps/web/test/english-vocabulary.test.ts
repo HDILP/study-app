@@ -77,18 +77,19 @@ const chineseOnlyPack: ContentPack = {
 };
 
 describe("Web 英语词表界面", () => {
-  it("作品列表展示词条内容、词条数量与开始复习入口", () => {
+  it("作品列表预览词条与句子，并给出开始入口", () => {
     const html = renderToStaticMarkup(
-      createElement(WorksPage, { pack, works: listWorks(pack), onOpenWork: () => {} }),
+      createElement(WorksPage, {
+        pack,
+        state: createEmptyState(),
+        works: listWorks(pack),
+        onOpenWork: () => {},
+      }),
     );
     expect(html).toContain("abandon");
-    expect(html).toContain("/əˈbændən/");
     expect(html).toContain("放弃；抛弃");
-    expect(html).toContain("开始复习");
-    expect(html).toContain("共 1 个词条");
-    expect(html).toContain("开始逐篇推进");
-    expect(html).toContain("共 1 句");
     expect(html).toContain("床前明月光，疑是地上霜。");
+    expect(html).toContain(">开始<");
   });
 
   it("到期复习页在英语词表内容包中显示筛选，并以中文释义提示、英文整词挖空", () => {
