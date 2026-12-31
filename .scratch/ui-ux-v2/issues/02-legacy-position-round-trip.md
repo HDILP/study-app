@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 推进位置：核心字段与跨设备传递
 
-**Status:** ready-for-agent
+**Status:** done（`ticket/02-legacy-position-round-trip`，已合入 `v2`）
 
 - [ ] 旧手机导入带位置的学习状态后，导出时位置原样带回
 - [ ] 导入不带位置的旧文件照常工作

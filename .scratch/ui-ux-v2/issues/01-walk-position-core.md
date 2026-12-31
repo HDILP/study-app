@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done（`ticket/01-walk-position-core`，已合入 `v2`）
 
 - [ ] 学习状态文件带位置字段导出后再导入，位置不丢；没有该字段的旧文件照常解析
 - [ ] 两个学习状态合并时，同一作品的位置取时间戳最新的一条，时间相同取导入方
