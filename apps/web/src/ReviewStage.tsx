@@ -112,10 +112,6 @@ export function ReviewStage({
           </button>
         </div>
       )}
-
-      <p className="walk-hint">
-        {revealed ? "核对答案后继续。" : "在脑中回忆，再选择你的评分。"}
-      </p>
     </>
   );
 }

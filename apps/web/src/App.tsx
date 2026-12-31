@@ -29,6 +29,7 @@ import {
 } from "./settings";
 import { importLearningStateText } from "./stateImport";
 import { buildStartPageData } from "./startPage";
+import { recordWalkPosition } from "./walkPosition";
 import {
   loadContentPack,
   loadLearningState,
@@ -143,6 +144,13 @@ export default function App() {
     commitState(nextState);
   }
 
+  function handleShowUnit(workId: string, unitId: string) {
+    const nextState = recordWalkPosition(stateRef.current, workId, unitId, new Date());
+    if (nextState !== stateRef.current) {
+      commitState(nextState);
+    }
+  }
+
   function handleSaveSettings(next: ResolvedStudySettings) {
     saveSettings(next);
     setSettings(normalizeStudySettings(next));
@@ -219,14 +227,8 @@ export default function App() {
                 <span className="review-count">当前积压 {dueQueue.backlog ?? 0}</span>
               )}
             </div>
-            {/* 工单 07/08 之前的临时兜底：现有页面是浅色样式，垫一层浅底保证可读 */}
-            <main
-              className={
-                route.kind === "due" || route.kind === "works" || route.kind === "walk"
-                  ? "legacy-surface"
-                  : "page-main"
-              }
-            >
+            {/* 工单 07 之前的临时兜底：到期复习仍是浅色样式，垫一层浅底；其余页面直接落在深色场景里 */}
+            <main className={route.kind === "due" ? "legacy-surface" : "page-main"}>
               {route.kind === "due" && pack && dueQueue && (
                 <>
                   <DueReview
@@ -246,14 +248,12 @@ export default function App() {
                 </>
               )}
               {route.kind === "works" && pack && (
-                <>
-                  <WorksPage
-                    pack={pack}
-                    works={works}
-                    onOpenWork={(workId) => navigate({ kind: "walk", workId })}
-                  />
-                  {reviewLog}
-                </>
+                <WorksPage
+                  pack={pack}
+                  state={state}
+                  works={works}
+                  onOpenWork={(workId) => navigate({ kind: "walk", workId })}
+                />
               )}
               {route.kind === "walk" && pack && (
                 <SequentialWalk
@@ -265,6 +265,7 @@ export default function App() {
                   examDate={settings.examDate}
                   onRate={handleRate}
                   onToggleCharacterError={handleToggleCharacterError}
+                  onShowUnit={handleShowUnit}
                   onExit={() => navigate({ kind: "works" })}
                 />
               )}
