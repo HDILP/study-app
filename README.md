@@ -2,31 +2,34 @@
 
 本地优先的高中复习应用。把古诗文和英语词表拆成细粒度的复习单元，用间隔重复调度器安排复习。
 
-截至 2026-12-21，v1 的 15 个工单已全部实现：到期 FSRS 复习、逐篇推进、错字标记、注释与翻译单元、英语词表、范围与题型筛选、考试日期与每日上限、学习状态导出/导入/合并与时钟校验、一致性套件、Tauri/Capacitor 打包壳，以及面向 Android 4.4 的 legacy 原生客户端。
+截至 2026-12-31，v1 的 15 个工单已全部实现：到期 FSRS 复习、逐篇推进、错字标记、注释与翻译单元、英语词表、范围与题型筛选、考试日期与每日上限、学习状态导出/导入/合并与时钟校验、一致性套件、Tauri/Capacitor 打包壳，以及面向 Android 4.4 的 legacy 原生客户端。
 
-v2 的界面重做在做：核心库已加推进位置，Web 端已接全局场景层，legacy 端已加逐篇推进与主界面整理；起始页、搜索与文案收尾还在后面。
+v2 的界面重做（12 个工单）已完成：起始页两扇门、hash 路由、全局极光场景层（无 WebGL 时退化为 CSS 渐变）、搜索、推进位置随学习状态跨设备传递、legacy 端逐篇推进与主界面整理，以及文案与可读性收尾。
 
 ## 能力
 
 - **内容包**：导入运行时 JSON（`study-app/pack@1`），支持中文古诗文的句子、注释与翻译单元，以及英语单词/短语词表；创作格式（Markdown + CSV）用 `npm run convert` 转成运行时 JSON。已导入后仍可从顶部的「导入 / 更新内容包」重新导入；新内容包更新了单元 id 时按 `migrations` 迁移并保存学习状态，无法对齐时拒绝导入并保留旧的 pack/state。
+- **界面与路由**：深色极光场景层贯穿所有页面，切换页面时镜头推移；起始页是两扇门（到期复习挂今日到期数，逐篇推进挂上次推进到哪），错字、设置、导入导出与搜索是次级入口。全部走 hash 路由：`#/`、`#/due`、`#/works`、`#/walk/<workId>`、`#/search`、`#/typos`、`#/settings`、`#/import`，空 hash 与未知路径回落起始页。没有 WebGL 时退化为 CSS 静态渐变，系统开启减少动态效果时画面静止。当前构建产物 JS 约 235 kB gzip（其中 three.js 约 141 kB），CSS 约 7 kB gzip。
+- **搜索**：从起始页与作品列表进入 `#/search`，搜作品标题、句子、注释、单词与短语（不搜译文与错字），结果按类型分组并可筛选教材；每条结果可「查看」定位到逐篇推进的复习单元，或「直接复习」单个单元（评分写学习状态，不写推进位置）。
 - **到期复习**：按 FSRS 重放复习记录计算到期时间；每日上限按 UTC 日统计当前范围内今日已复习的不同单元数并扣减剩余额度，今日已复习的单元不再入队；支持教材/单元/题型范围筛选，英语可只复习单词或只复习短语；设置考试日期后按距考试天数上调目标留存率并暂停引入新单元。评分写为 `remember` / `forgot` / `wrong`，评分后显示「下次复习：<本地日期时间>」。
-- **逐篇推进**：按作品顺序逐句推进，首句提示标题与作者，其余句提示上一句原文；答案揭示期间固定展示评分时的提示快照，不随队列重算翻转。
+- **逐篇推进**：按作品顺序逐句推进，首句提示标题与作者，其余句提示上一句原文；答案揭示期间固定展示评分时的提示快照，不随队列重算翻转。推进位置随学习状态传递：进入与翻到下一个单元时写入，评分不改变位置；作品列表标出上次推进到哪，「继续」从停下的复习单元原地开始。
 - **错字标记**：答错时可点击答案中的字标记错字，错字单元参与复习与统计；可在设置中关闭错字标记。
 - **注释/翻译单元**：句子下的注释与白话译文各自成为独立复习单元；注释锚点不能使用保留后缀 `.t`（与翻译单元 id 冲突）。
 - **英语词表**：提示中文释义（可附音标/词性），回忆英文单词或短语；英语单元没有作品层。
-- **学习状态**：导出与导入 `study-app/learning-state@1` 文本，导入时先与当前内容包对齐（`reconcileLearningState`），再做时钟偏差校验（未来记录与 `exportedAt` 的过快/过慢时钟都覆盖）、确认合并并按 `reviewedAt` 等规则合并多设备记录。
+- **学习状态**：导出与导入 `study-app/learning-state@1` 文本（含复习记录、错字记录、可选的 `walkPositions` 推进位置与设置），导入时先与当前内容包对齐（`reconcileLearningState`），再做时钟偏差校验（未来记录与 `exportedAt` 的过快/过慢时钟都覆盖）、确认合并并按 `reviewedAt` 等规则合并多设备记录。
 - **一致性套件**：`conformance/` 中的跨实现向量覆盖内容包解析、学习状态解析/序列化、合并调度与时钟校验，参考实现是 `packages/core`，legacy 端复用其中内容包/学习状态/JVM 侧向量。
 - **现代端打包**：`apps/desktop` 是 Tauri v2 的 Windows 桌面壳，`apps/mobile` 是 Capacitor 8 的 Android 壳，都只加载 `apps/web` 的构建产物。
-- **legacy 端**：`legacy-android/` 是 Android 4.4（API 19）原生客户端，不实现 FSRS，按固定 +4/+1 天规则推进，导入内容包与学习状态、导出真实复习记录交给现代端重放；逐篇推进按作品顺序推进复习单元，句子的复习记录数满 3 次后改用译文作提示，退出后从上次位置继续；推进位置用现有的 `meta` 键值表落库，导入时同一作品取时间戳最新的一条，导出时原样带回。
+- **legacy 端**：`legacy-android/` 是 Android 4.4（API 19）原生客户端，不实现 FSRS，按固定 +4/+1 天规则推进，导入内容包与学习状态、导出真实复习记录交给现代端重放；主界面按今天 / 逐篇推进 / 内容与数据三层整理；逐篇推进按作品顺序推进复习单元，句子的复习记录数满 3 次后改用译文作提示，退出后从上次位置继续；推进位置用现有的 `meta` 键值表落库，导入时同一作品取时间戳最新的一条，导出时原样带回。
 
 ## 目录
 
-- `packages/core`：TypeScript 核心库（内容包解析、学习状态与迁移、FSRS 调度、复习队列、时钟校验、创作格式转换），不含界面和存储。
-- `apps/web`：React + Vite 的 Web UI，内容包、学习状态与设置保存在浏览器 localStorage，刷新页面不丢。
+- `packages/core`：TypeScript 核心库（内容包解析、学习状态与迁移、推进位置、FSRS 调度、复习队列、时钟校验、创作格式转换），不含界面和存储。
+- `apps/web`：React + Vite 的 Web UI：hash 路由、起始页、到期复习、作品列表与逐篇推进、搜索、错字、设置与导入导出，以及全局 three.js 场景层；内容包、学习状态与设置保存在浏览器 localStorage，刷新页面不丢。
 - `apps/desktop`：Tauri v2 的 Windows 桌面壳，只加载 `apps/web` 的构建产物。
 - `apps/mobile`：Capacitor 8 的 Android 壳与 Android 工程，加载同一份 `apps/web` 构建产物。
 - `legacy-android`：Android 4.4 原生客户端（手写界面与 SQLite，固定推进规则），有自己的测试与构建脚本。
 - `conformance`：跨实现一致性套件与 JSON 向量。
+- `scripts/`：创作格式转换脚本与 Web 冒烟脚本（`smoke.mjs`，只在 CI 里运行）。
 - `docs/`：ADR、Agent 约定、[网页版部署说明](docs/deploy-web.md)、打包说明（`docs/packaging.md`）与格式文档——[内容包格式](docs/formats/content-pack.md)、[学习状态文件格式](docs/formats/learning-state.md)。
 - `.scratch/`：本地 markdown 任务与 spec；领域词汇表是仓库根目录的 `GLOSSARY.md`。
 
@@ -56,9 +59,11 @@ npm run package:android  # 构建前端并同步到 Android 工程（APK 需 JDK
 
 大部分测试与编译已经放到 GitHub Actions（见 `.github/workflows/`）：
 
-- `ci.yml`：推送 / PR 时运行核心与 Web 测试、类型检查、Web 构建、一致性套件，以及 legacy Android 的 JVM 测试与 APK 构建（产物 `legacy-android-apk`）。
+- `ci.yml`：推送 / PR 时运行核心与 Web 测试、类型检查、Web 构建、一致性套件、Web 冒烟（Playwright，对构建产物起静态服务遍历全部路由并检查无 WebGL 时的 CSS 渐变降级），以及 legacy Android 的 JVM 测试与 APK 构建（产物 `legacy-android-apk`）。
 - `package.yml`：在推送到 `main` / `v1`、打 `v*` 标签或手动触发时构建并上传 `web-dist`、`legacy-android-apk`、`android-debug-apk` 与 `windows-desktop`（NSIS 安装包）。
 - 配方要点见 `docs/packaging.md` 的「GitHub Actions CI」。
+
+Playwright 冒烟只在 CI 里运行，不作为本地门禁：本地想跑可以先 `npm run build`，再在装有 Playwright 与 Chromium 的环境执行 `node scripts/smoke.mjs`。
 
 Android 4.4 legacy 端独立测试与构建（需要 JDK 17、Android SDK `platforms;android-19` 与 `build-tools;34.0.0`，通过 `JAVA_HOME` / `ANDROID_HOME` 指定）：
 
@@ -119,7 +124,7 @@ const queue = buildReviewQueue(pack, state, { workId });
 const nextState = recordReview(pack, state, unitId, "remember", new Date());
 ```
 
-- 学习状态只保存复习记录与错字记录；每条复习记录包含 `unitId`、ISO 8601 时间戳 `reviewedAt` 和评分 `rating`（`remember` / `forgot` / `wrong`）。
+- 学习状态只保存复习记录、错字记录与可选的推进位置（`walkPositions`）；每条复习记录包含 `unitId`、ISO 8601 时间戳 `reviewedAt` 和评分 `rating`（`remember` / `forgot` / `wrong`）。
 - 到期队列 `buildReviewQueue(pack, state, { dailyCap, scope, examDate, now })`：每日上限默认 100，按 UTC 日统计当前范围内今日已复习的不同单元数并扣减额度，今日已复习单元不再入队；范围可按教材、单元与单元类型（句子/注释/翻译/单词/短语/错字）筛选。
 - 调度相关 API：`getUnitSchedule` / `listSchedules` / `daysUntilExam` / `desiredRetentionFor`；学习状态文件相关 API：`parseLearningState` / `serializeLearningState` / `mergeLearningStates` / `checkClockSkew` / `reconcileLearningState`。
-- 逐篇推进队列按作品句子顺序生成：首句提示为标题与作者，其余句提示为上一句原文；注释与翻译各有独立提示，英语提示中文释义、回忆英文词条。
+- 逐篇推进队列按作品句子顺序生成：首句提示为标题与作者，其余句提示为上一句原文；注释与翻译各有独立提示，英语提示中文释义、回忆英文词条。`resolveWalkPositionIndex(pack, state, workId)` 把推进位置解析成队列下标（位置失效时按回退规则处理）。

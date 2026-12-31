@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, v1]
+    branches: [main, v1, v2]
   pull_request:
   workflow_dispatch:
 
@@ -39,6 +39,31 @@ jobs:
 
       - name: Conformance suite
         run: npm run conformance
+
+  web-smoke:
+    name: Web smoke (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web
+        run: npm run build
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --global playwright@1.65.1
+          playwright install --with-deps chromium
+
+      - name: Smoke test built web app
+        run: node scripts/smoke.mjs
 
   legacy-android:
     name: Legacy Android (API 19) tests + APK
