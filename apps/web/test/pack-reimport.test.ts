@@ -41,7 +41,7 @@ describe("内容包重新导入", () => {
     }
   });
 
-  it("已导入内容包时仍显示「导入 / 更新内容包」入口", () => {
+  it("已导入内容包时起始页仍留导入导出入口，不直接铺开导入面板", () => {
     const data = new Map<string, string>([["study-app.pack", packJson("bx1")]]);
     (globalThis as { localStorage?: unknown }).localStorage = {
       getItem: (key: string) => data.get(key) ?? null,
@@ -50,7 +50,7 @@ describe("内容包重新导入", () => {
       },
     };
     const html = renderToStaticMarkup(createElement(App));
-    expect(html).toContain("导入 / 更新内容包");
+    expect(html).toContain("导入导出");
     expect(html).toContain("重新导入测试包");
     expect(html).not.toContain("选择 JSON 文件");
   });

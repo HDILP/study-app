@@ -1261,54 +1261,159 @@ summary:focus-visible {
     filter: none;
   }
 }
-/* 场景层验证入口（?scene=），不属于产品界面 */
-.scene-preview {
+
+/* ===== 路由外壳与起始页（工单 06）===== */
+
+body {
+  background: #04060b;
+}
+
+.app-root {
   min-height: 100dvh;
-  padding: 22px 20px 96px;
-  color: #eef2f8;
-  font-family: var(--sans);
-  text-shadow: 0 1px 14px rgba(3, 6, 12, 0.6);
 }
 
-.scene-preview > * {
-  width: min(100%, 680px);
-  margin-inline: auto;
-}
-
-.scene-preview-bar {
+.page-bar {
   display: flex;
+  align-items: center;
+  gap: 12px;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 28px;
+  margin-bottom: 18px;
 }
 
-.scene-preview-bar button {
-  padding: 5px 11px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
-  background: rgba(8, 12, 20, 0.42);
+.page-bar .back-link {
   color: #b9c3d4;
-  font-size: 0.8rem;
 }
 
-.scene-preview-bar button.active {
-  border-color: rgba(95, 217, 176, 0.7);
+.page-bar .review-count {
+  color: #c6cfdd;
+  background: rgba(6, 9, 16, 0.5);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* 工单 07/08/10 之前的临时兜底：现有页面仍是浅色样式，垫一层纸色底保证可读。 */
+.legacy-surface {
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 20px;
+  padding: 22px 20px 40px;
+}
+
+.start-page {
+  width: min(100%, 720px);
+  margin: 0 auto;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 26px 18px 30px;
   color: #eef2f8;
 }
 
-.scene-preview h1 {
-  font-family: var(--serif);
-  font-size: 1.9rem;
-  letter-spacing: 0.04em;
-  margin-bottom: 10px;
-}
-
-.scene-preview p {
+.start-pack {
   color: #c6cfdd;
-  line-height: 1.8;
+  font-size: 0.86rem;
+  letter-spacing: 0.04em;
 }
 
-.scene-preview .scene-plate {
-  margin-top: 18px;
-  padding: 16px 18px;
+.start-doors {
+  flex: 1;
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: 16px;
+}
+
+.door {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 180px;
+  padding: 26px 24px;
+  border: 0;
+  background: transparent;
+  color: #eef2f8;
+  font-family: inherit;
+  text-decoration: none;
+  text-shadow: 0 1px 12px rgba(3, 6, 12, 0.65);
+}
+
+/* 门板衬底：径向淡墨 + 羽化遮罩，边缘化开，不留矩形边界。 */
+.door::before {
+  content: "";
+  position: absolute;
+  inset: -48px -40px;
+  z-index: -1;
+  background: rgba(5, 8, 14, 0.8);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  /* 椭圆衬底在元素边界之前就完全淡出，边缘化开，不留矩形边界。 */
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 40%, transparent 92%);
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 40%, transparent 92%);
+}
+
+.door:focus-visible {
+  outline: 2px solid #5fd9b0;
+  outline-offset: 4px;
+  border-radius: 20px;
+}
+
+.door:active {
+  transform: translateY(1px);
+}
+
+.door-title {
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  letter-spacing: 0.14em;
+}
+
+.door-count {
+  font-family: var(--serif);
+  font-size: clamp(3.4rem, 13vw, 5.4rem);
+  line-height: 1;
+}
+
+.door-detail {
+  color: #d5dce8;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.start-secondary {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  font-size: 0.88rem;
+}
+
+.start-secondary a {
+  color: #b9c3d4;
+  text-decoration: none;
+}
+
+.start-secondary a:hover,
+.start-secondary a:focus-visible {
+  color: #eef2f8;
+  text-decoration: underline;
+}
+
+.start-page-empty {
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+}
+
+.start-fact {
+  color: #c6cfdd;
+}
+
+.door-import {
+  min-height: 0;
+  align-items: center;
+  padding: 20px 34px;
 }

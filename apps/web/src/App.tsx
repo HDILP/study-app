@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   daysUntilExam,
-  enumerateErrorUnits,
   listWorks,
   recordReview,
   serializeLearningState,
@@ -10,23 +9,26 @@ import {
   type Rating,
 } from "@study-app/core";
 import { CharacterErrorsPage } from "./CharacterErrorsPage";
-import { ScenePreview, readScenePreview } from "./scene/ScenePreview";
 import { toggleCharacterError } from "./characterErrors";
 import { DueReview } from "./DueReview";
 import { ImportPanel, type ImportResult } from "./ImportPanel";
 import { ReviewLog } from "./ReviewLog";
+import { SceneLayer } from "./scene/SceneLayer";
 import { SequentialWalk } from "./SequentialWalk";
 import { SettingsPanel } from "./SettingsPanel";
+import { StartEmpty, StartPage } from "./StartPage";
 import { StateTransfer, type StateImportResult } from "./StateTransfer";
 import { WorksPage } from "./WorksPage";
 import { buildDueQueue, type VocabKindSelection } from "./dueQueue";
 import { preparePackImport } from "./packImport";
+import { START_ROUTE, parseRoute, routeHref, routeScene, type Route } from "./route";
 import {
   formatExamCountdown,
   normalizeStudySettings,
   type ResolvedStudySettings,
 } from "./settings";
 import { importLearningStateText } from "./stateImport";
+import { buildStartPageData } from "./startPage";
 import {
   loadContentPack,
   loadLearningState,
@@ -36,12 +38,6 @@ import {
   saveLearningState,
   saveSettings,
 } from "./storage";
-
-type View =
-  | { kind: "due" }
-  | { kind: "works" }
-  | { kind: "walk"; workId: string }
-  | { kind: "errors" };
 
 function downloadJson(fileName: string, content: string) {
   const blob = new Blob([content], { type: "application/json" });
@@ -56,33 +52,43 @@ function downloadJson(fileName: string, content: string) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-export default function App() {
-  const preview = readScenePreview(typeof window === "undefined" ? "" : window.location.search);
-  if (preview) {
-    return (
-      <ScenePreview
-        initial={preview.initial}
-        quality={preview.quality}
-        forceFallback={preview.forceFallback}
-      />
-    );
-  }
-  return <AppShell />;
+function readHash(): string {
+  return typeof window === "undefined" ? "" : window.location.hash;
 }
 
-function AppShell() {
+export default function App() {
   const [pack, setPack] = useState<ContentPack | null>(() => loadContentPack());
   const [state, setState] = useState<LearningState>(() => loadLearningState());
   const stateRef = useRef(state);
   const [settings, setSettings] = useState<ResolvedStudySettings>(() => loadSettings());
-  const [view, setView] = useState<View>({ kind: "due" });
+  const [route, setRoute] = useState<Route>(() => parseRoute(readHash()));
   const [dueScopeUnits, setDueScopeUnits] = useState<string[]>([]);
   const [vocabKind, setVocabKind] = useState<VocabKindSelection>("all");
-  const [showImport, setShowImport] = useState(false);
+  const contentRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+
+  useEffect(() => {
+    // 打开应用默认到起始页：空 hash 或认不出的 hash 规范成 #/
+    const initial = readHash();
+    const normalized = routeHref(parseRoute(initial));
+    if (initial !== normalized) {
+      window.history.replaceState(null, "", normalized);
+    }
+    const onHashChange = () => setRoute(parseRoute(readHash()));
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  function navigate(next: Route) {
+    const href = routeHref(next);
+    if (window.location.hash !== href) {
+      window.location.hash = href;
+    }
+    setRoute(next);
+  }
 
   function commitState(nextState: LearningState) {
     stateRef.current = nextState;
@@ -96,9 +102,9 @@ function AppShell() {
     if (!pack) return null;
     return buildDueQueue(pack, state, settings, dueScopeUnits, vocabKind, new Date());
   }, [pack, state, settings, dueScopeUnits, vocabKind]);
-  const errorCount = useMemo(
-    () => (pack ? enumerateErrorUnits(pack, state).length : 0),
-    [pack, state],
+  const startData = useMemo(
+    () => (pack ? buildStartPageData(pack, state, settings, new Date()) : null),
+    [pack, state, settings],
   );
 
   function handleImport(text: string): ImportResult {
@@ -111,8 +117,7 @@ function AppShell() {
       setPack(prepared.pack);
       setDueScopeUnits([]);
       setVocabKind("all");
-      setShowImport(false);
-      setView({ kind: "due" });
+      navigate(START_ROUTE);
       return { ok: true };
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : "导入失败" };
@@ -184,119 +189,103 @@ function AppShell() {
       : { ok: true };
   }
 
+  const stateTransfer = (
+    <StateTransfer
+      canExport={pack !== null}
+      onExport={handleStateExport}
+      onImport={handleStateImport}
+    />
+  );
+  const reviewLog = state.reviews.length > 0 && <ReviewLog reviews={state.reviews} />;
+
   return (
-    <div className="app-shell">
-      <header className="app-header">
-        <div className="brand">
-          <h1>复习</h1>
-          {pack && (
-            <p className="pack-meta">
-              {pack.name} · v{pack.version} · {pack.license}
-            </p>
-          )}
-        </div>
-        <div className="header-actions">
-          {examText && <span className="review-count">{examText}</span>}
-          {pack && dueQueue && (
-            <span className="review-count">当前积压 {dueQueue.backlog ?? 0}</span>
-          )}
-          {pack && <span className="review-count">复习记录 {state.reviews.length} 条</span>}
-          {pack && (
-            <button
-              type="button"
-              className="button secondary small"
-              aria-expanded={showImport}
-              onClick={() => setShowImport((open) => !open)}
-            >
-              {showImport ? "收起内容包导入" : "导入 / 更新内容包"}
-            </button>
-          )}
-          <StateTransfer
-            canExport={pack !== null}
-            onExport={handleStateExport}
-            onImport={handleStateImport}
-          />
-        </div>
-      </header>
-
-      <SettingsPanel settings={settings} onSave={handleSaveSettings} />
-
-      {pack && !showImport && (
-        <nav className="view-nav" aria-label="视图">
-          <button
-            type="button"
-            className={`view-tab${view.kind === "due" ? " active" : ""}`}
-            onClick={() => setView({ kind: "due" })}
-          >
-            到期复习
-          </button>
-          <button
-            type="button"
-            className={`view-tab${view.kind === "works" || view.kind === "walk" ? " active" : ""}`}
-            onClick={() => setView({ kind: "works" })}
-          >
-            作品列表
-          </button>
-          <button
-            type="button"
-            className={`view-tab${view.kind === "errors" ? " active" : ""}`}
-            onClick={() => setView({ kind: "errors" })}
-          >
-            错字{errorCount > 0 ? ` ${errorCount}` : ""}
-          </button>
-        </nav>
-      )}
-
-      <main className="app-main">
-        {!pack || showImport ? (
-          <ImportPanel
-            onImport={handleImport}
-            onCancel={pack ? () => setShowImport(false) : undefined}
-          />
-        ) : view.kind === "due" ? (
-          <>
-            {dueQueue && (
-              <DueReview
-                pack={pack}
-                state={state}
-                settings={settings}
-                queue={dueQueue}
-                selectedUnits={dueScopeUnits}
-                onSelectedUnitsChange={setDueScopeUnits}
-                vocabKind={vocabKind}
-                onVocabKindChange={setVocabKind}
-                onRate={handleRate}
-                onToggleCharacterError={handleToggleCharacterError}
-                onOpenWorks={() => setView({ kind: "works" })}
-              />
-            )}
-            {state.reviews.length > 0 && <ReviewLog reviews={state.reviews} />}
-          </>
-        ) : view.kind === "works" ? (
-          <>
-            <WorksPage
-              pack={pack}
-              works={works}
-              onOpenWork={(workId) => setView({ kind: "walk", workId })}
-            />
-            {state.reviews.length > 0 && <ReviewLog reviews={state.reviews} />}
-          </>
-        ) : view.kind === "walk" ? (
-          <SequentialWalk
-            key={view.workId}
-            pack={pack}
-            state={state}
-            workId={view.workId}
-            errorMarkingEnabled={settings.errorMarkingEnabled}
-            examDate={settings.examDate}
-            onRate={handleRate}
-            onToggleCharacterError={handleToggleCharacterError}
-            onExit={() => setView({ kind: "works" })}
-          />
+    <>
+      <SceneLayer state={routeScene(route)} contentRef={contentRef} />
+      <div className="app-root scene-content" ref={contentRef}>
+        {route.kind === "start" ? (
+          pack && startData ? (
+            <StartPage pack={pack} data={startData} />
+          ) : (
+            <StartEmpty />
+          )
         ) : (
-          <CharacterErrorsPage pack={pack} state={state} />
+          <div className="app-shell">
+            <div className="page-bar">
+              <a className="back-link" href="#/">
+                ← 起始页
+              </a>
+              {route.kind === "due" && examText && <span className="review-count">{examText}</span>}
+              {route.kind === "due" && pack && dueQueue && (
+                <span className="review-count">当前积压 {dueQueue.backlog ?? 0}</span>
+              )}
+            </div>
+            {/* 工单 07/08/10 之前的临时兜底：现有页面是浅色样式，垫一层浅底保证可读 */}
+            <main className="legacy-surface">
+              {route.kind === "due" && pack && dueQueue && (
+                <>
+                  <DueReview
+                    pack={pack}
+                    state={state}
+                    settings={settings}
+                    queue={dueQueue}
+                    selectedUnits={dueScopeUnits}
+                    onSelectedUnitsChange={setDueScopeUnits}
+                    vocabKind={vocabKind}
+                    onVocabKindChange={setVocabKind}
+                    onRate={handleRate}
+                    onToggleCharacterError={handleToggleCharacterError}
+                    onOpenWorks={() => navigate({ kind: "works" })}
+                  />
+                  {reviewLog}
+                </>
+              )}
+              {route.kind === "works" && pack && (
+                <>
+                  <WorksPage
+                    pack={pack}
+                    works={works}
+                    onOpenWork={(workId) => navigate({ kind: "walk", workId })}
+                  />
+                  {reviewLog}
+                </>
+              )}
+              {route.kind === "walk" && pack && (
+                <SequentialWalk
+                  key={route.workId}
+                  pack={pack}
+                  state={state}
+                  workId={route.workId}
+                  errorMarkingEnabled={settings.errorMarkingEnabled}
+                  examDate={settings.examDate}
+                  onRate={handleRate}
+                  onToggleCharacterError={handleToggleCharacterError}
+                  onExit={() => navigate({ kind: "works" })}
+                />
+              )}
+              {route.kind === "typos" && pack && (
+                <CharacterErrorsPage pack={pack} state={state} />
+              )}
+              {route.kind === "settings" && (
+                <SettingsPanel settings={settings} onSave={handleSaveSettings} />
+              )}
+              {route.kind === "import" && (
+                <>
+                  <ImportPanel
+                    onImport={handleImport}
+                    onCancel={pack ? () => navigate(START_ROUTE) : undefined}
+                  />
+                  {stateTransfer}
+                </>
+              )}
+              {!pack &&
+                (route.kind === "due" ||
+                  route.kind === "works" ||
+                  route.kind === "walk" ||
+                  route.kind === "typos") && <ImportPanel onImport={handleImport} />}
+            </main>
+          </div>
         )}
-      </main>
-    </div>
+      </div>
+    </>
   );
 }

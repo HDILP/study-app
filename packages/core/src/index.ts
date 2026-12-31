@@ -31,7 +31,7 @@ export {
   serializeLearningState,
 } from "./stateFile.ts";
 export type { ClockSkewResult, LearningStateFile } from "./stateFile.ts";
-export { characterErrorUnitId, enumerateErrorUnits } from "./units.ts";
+export { characterErrorUnitId, enumerateErrorUnits, sequentialItemsForWork } from "./units.ts";
 export type { ErrorUnit } from "./units.ts";
 export {
   DEFAULT_DAILY_CAP,
