@@ -1,4 +1,4 @@
-Status: done（工单 01–11 已完成并合入 `v2`；12 在 `ticket/12-ci-smoke-and-verify`，待推送后由 CI 确认）
+Status: done（工单 01–12 全部完成并合入 `v2`；2026-12-31 推送 `v2` 后 GitHub Actions 三个作业全部通过）
 
 # 界面重做与推进位置（v2）
 

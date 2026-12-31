@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | Windows 桌面 | Tauri v2 | `apps/desktop/src-tauri` | `apps/web/dist`（`frontendDist: "../../web/dist"`） |
 | Android | Capacitor 8 | `apps/mobile` + `apps/mobile/android` | `apps/web/dist`（`webDir: "../web/dist"`） |
-| 网页版 | Vercel | `apps/web` | `apps/web/dist` |
+| 网页版 | 托管静态站点（见 `docs/deploy-web.md`） | `apps/web` | `apps/web/dist` |
 
 两个壳的标识一致：应用名「复习」，应用 id `com.studyapp.review`（Tauri `identifier` 与 Capacitor `appId`）。
 
@@ -121,7 +121,7 @@ npm run package:android
 
 - 工具链由 runner 准备：Node 22、JDK 17/21、Android SDK（`platforms;android-19` + `build-tools;34.0.0` 供 legacy 端；`platforms;android-36` + `build-tools;36.0.0` 供 Capacitor 端）、Windows runner 自带 MSVC 与 WebView2，Rust 稳定版由 `dtolnay/rust-toolchain` 安装。
 - `package.yml` 只上传调试 / 临时签名产物（legacy 端每次用构建脚本生成临时 keystore）；正式发布签名密钥不入库，需要在自己的构建中配置。
-- 网页版部署仍由 Vercel 通过 GitHub 仓库集成或人工执行（见 `docs/deploy-web.md`），仓库不保存 Vercel 凭据。
+- 网页版发布在托管静态站点（<https://study-review.space.mcode.cn>），由人重新构建后替换站点内容（见 `docs/deploy-web.md` 与 ADR-0012）；仓库不保存部署凭据。
 
 ## 沙箱验证情况
 

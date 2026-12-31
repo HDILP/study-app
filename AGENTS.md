@@ -7,6 +7,11 @@ Guidance for AI coding agents working in this repository.
 TypeScript workspace: `packages/core` is the core library; `apps/web` is the React + Vite UI. `apps/desktop` (Tauri) and `apps/mobile` (Capacitor) are packaging shells around the same `apps/web` build; do not copy UI into them. See `docs/packaging.md`.
 Run commands (`npm test`, `npm run typecheck`, `npm run build`, `npm run dev`), the runtime content pack format, and the current state are documented in `README.md`.
 
+## Branches and hosting
+
+- Integration branch for the v2 redesign is `v2`. `main` and `v1` are released history: do not edit them directly. Do ticket work on `ticket/NN-slug` branches and merge into integration.
+- The web build is published at <https://study-review.space.mcode.cn>; how to build and update it is in `docs/deploy-web.md`.
+
 ## Agent skills
 
 ### Issue tracker
