@@ -1420,10 +1420,6 @@ body {
 
 /* ===== 工单 08 ===== */
 
-.scene-main {
-  padding-bottom: 48px;
-}
-
 /* 作品列表 */
 .works-page {
   display: grid;
@@ -1658,5 +1654,274 @@ body {
 
 .walk-page .button.wrong:hover {
   background: rgba(198, 80, 60, 0.38);
+}
+
+/* ===== 工单 10 ===== */
+
+/* 错字 / 设置 / 导入导出：不再垫在 legacy-surface 上，直接落在深色场景里。 */
+.page-main {
+  color: #eef2f8;
+  padding-bottom: 40px;
+}
+
+.typos-page,
+.settings-page,
+.import-page {
+  width: min(100%, 680px);
+  margin: 0 auto;
+  color-scheme: dark;
+}
+
+.page-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.page-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #eef2f8;
+}
+
+.page-count {
+  color: #c6cfdd;
+  font-size: 0.86rem;
+  background: rgba(6, 9, 16, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  padding: 4px 12px;
+  white-space: nowrap;
+}
+
+/* 错字页：偏暖的衬底与标记色。 */
+.typos-page .empty-state {
+  color: #d8dde6;
+  padding: 18px 0;
+}
+
+.typos-page .error-card {
+  background: rgba(16, 10, 9, 0.66);
+  border-color: rgba(240, 179, 138, 0.16);
+  padding: 16px 18px;
+  gap: 14px;
+}
+
+.typos-page .error-char {
+  width: 50px;
+  height: 50px;
+  font-size: 1.65rem;
+  color: #ffd2b0;
+  background: rgba(226, 104, 58, 0.2);
+  border: 1px solid rgba(240, 179, 138, 0.35);
+}
+
+.typos-page .error-sentence {
+  color: #f3ede7;
+}
+
+.typos-page .error-char-mark {
+  background: rgba(226, 104, 58, 0.3);
+  color: #ffe2cf;
+}
+
+.typos-page .error-meta {
+  color: #c8b8aa;
+}
+
+/* 设置页表单。 */
+.settings-page .settings-form {
+  display: grid;
+  gap: 16px;
+  padding: 20px 22px;
+  border-top: none;
+}
+
+.settings-page .settings-field label {
+  color: #c6cfdd;
+}
+
+.settings-page .settings-form input[type="date"],
+.settings-page .settings-form input[type="number"] {
+  width: min(100%, 220px);
+  padding: 9px 11px;
+  background: rgba(8, 12, 20, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  color: #eef2f8;
+  font: inherit;
+}
+
+.settings-page .settings-form input:focus-visible,
+.settings-page .settings-checkbox input:focus-visible {
+  outline: 2px solid #5fd9b0;
+  outline-offset: 2px;
+}
+
+.settings-page .settings-checkbox {
+  color: #dfe5ee;
+  font-size: 0.92rem;
+}
+
+.settings-page .settings-checkbox input {
+  accent-color: #5fd9b0;
+}
+
+.settings-page .settings-saved {
+  color: #8fe3c8;
+}
+
+.settings-page .button.primary,
+.import-page .button.primary,
+.state-transfer .button.primary {
+  background: #2f9d7f;
+  color: #04120d;
+  box-shadow: 0 6px 16px rgba(47, 157, 127, 0.24);
+}
+
+.settings-page .button.primary:hover:not(:disabled),
+.import-page .button.primary:hover:not(:disabled),
+.state-transfer .button.primary:hover:not(:disabled) {
+  background: #3bb392;
+}
+
+.settings-page .button.secondary,
+.import-page .button.secondary,
+.state-transfer .button.secondary {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #eef2f8;
+}
+
+.settings-page .button.secondary:hover,
+.import-page .button.secondary:hover,
+.state-transfer .button.secondary:hover {
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.settings-page .button.ghost,
+.import-page .button.ghost,
+.state-transfer .button.ghost {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #c6cfdd;
+}
+
+.settings-page .button.ghost:hover,
+.import-page .button.ghost:hover,
+.state-transfer .button.ghost:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #eef2f8;
+}
+
+.settings-page .button:focus-visible,
+.import-page .button:focus-visible,
+.state-transfer .button:focus-visible,
+.import-page .file-picker .as-label:focus-within {
+  outline: 2px solid #5fd9b0;
+  outline-offset: 2px;
+}
+
+/* 导入导出页：内容包与学习状态两块。 */
+.import-page .import-card {
+  padding: 20px 22px;
+}
+
+.import-page .file-picker {
+  margin-bottom: 16px;
+}
+
+.import-page .divider {
+  color: #93a0b5;
+  margin: 16px 0;
+}
+
+.import-page .divider::before,
+.import-page .divider::after {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.import-page .field-label {
+  color: #c6cfdd;
+}
+
+.import-page .json-input {
+  background: rgba(6, 10, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e8eef7;
+}
+
+.import-page .json-input::placeholder {
+  color: #7f8a9c;
+}
+
+.import-page .json-input:focus-visible {
+  outline: 2px solid #5fd9b0;
+  outline-offset: 2px;
+}
+
+.state-transfer {
+  width: min(100%, 680px);
+  margin: 18px auto 0;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  color-scheme: dark;
+}
+
+.state-transfer .section-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #eef2f8;
+}
+
+.state-transfer .state-transfer-actions {
+  gap: 10px;
+}
+
+.state-transfer .error-banner,
+.state-transfer .status-banner,
+.state-transfer .warning-banner {
+  margin-top: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 0.88rem;
+  max-width: none;
+  text-align: left;
+}
+
+.page-main .error-banner,
+.state-transfer .error-banner {
+  background: rgba(168, 50, 45, 0.22);
+  color: #ffc9c0;
+  border: 1px solid rgba(255, 120, 100, 0.35);
+}
+
+.page-main .status-banner,
+.state-transfer .status-banner {
+  background: rgba(47, 157, 127, 0.18);
+  color: #b7f0dd;
+  border: 1px solid rgba(95, 217, 176, 0.3);
+}
+
+.state-transfer .warning-banner {
+  background: rgba(154, 91, 31, 0.24);
+  color: #ffd7b0;
+  border: 1px solid rgba(240, 179, 138, 0.32);
+}
+
+.state-transfer .warning-banner .state-transfer-actions {
+  justify-content: flex-start;
+  margin-top: 10px;
 }
 

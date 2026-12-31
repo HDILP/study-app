@@ -98,8 +98,6 @@ export default function App() {
   }
 
   const works = useMemo(() => (pack ? listWorks(pack) : []), [pack]);
-  // 作品列表与逐篇推进已重做成深色页面，不再垫浅色底
-  const bareScene = pack !== null && (route.kind === "works" || route.kind === "walk");
   const examText = formatExamCountdown(daysUntilExam(new Date(), settings.examDate));
   const dueQueue = useMemo(() => {
     if (!pack) return null;
@@ -229,8 +227,8 @@ export default function App() {
                 <span className="review-count">当前积压 {dueQueue.backlog ?? 0}</span>
               )}
             </div>
-            {/* 工单 07/10 之前的临时兜底：还没重做的页面是浅色样式，垫一层浅底保证可读 */}
-            <main className={bareScene ? "scene-main" : "legacy-surface"}>
+            {/* 工单 07 之前的临时兜底：到期复习仍是浅色样式，垫一层浅底；其余页面直接落在深色场景里 */}
+            <main className={route.kind === "due" ? "legacy-surface" : "page-main"}>
               {route.kind === "due" && pack && dueQueue && (
                 <>
                   <DueReview
