@@ -4,7 +4,7 @@
 
 **Blocked by:** 06 路由外壳与起始页
 
-**Status:** ready-for-agent
+**Status:** done（`ticket/10-typos-settings-transfer`，已合入 `v2`）
 
 - [ ] 错字页在新外壳里可用，列表内容与原来一致
 - [ ] 设置从起始页进入；考试日期、每日上限、错字标记开关可改并保存

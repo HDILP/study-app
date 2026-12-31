@@ -4,7 +4,7 @@
 
 **Blocked by:** 05 全局场景层
 
-**Status:** ready-for-agent
+**Status:** done（`ticket/06-router-shell-and-start-page`，已合入 `v2`）
 
 - [ ] 打开应用默认到起始页；hash 路由可直达各页面，刷新与打包壳下都能打开
 - [ ] 起始页两扇门分别进入到期复习与逐篇推进

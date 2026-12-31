@@ -4,7 +4,7 @@
 
 **Blocked by:** 06 路由外壳与起始页
 
-**Status:** ready-for-agent
+**Status:** done（`ticket/07-due-review-page`，已合入 `v2`）
 
 - [ ] 复习页一次只显示眼前这一题；先评分后揭示答案，评分写入复习记录
 - [ ] 揭示后显示答案与下次复习时间；答错且开启错字标记时可点字标记

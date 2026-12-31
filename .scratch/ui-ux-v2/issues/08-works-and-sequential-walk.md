@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 推进位置：核心字段与跨设备传递, 06 路由外壳与起始页
 
-**Status:** ready-for-agent
+**Status:** done（`ticket/08-works-and-sequential-walk`，已合入 `v2`）
 
 - [ ] 作品卡片只预览前 3 句或前 5 个词条，并显示教材单元
 - [ ] 卡片标注上次推进到哪；「继续」从该复习单元原地开始
