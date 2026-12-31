@@ -219,8 +219,14 @@ export default function App() {
                 <span className="review-count">当前积压 {dueQueue.backlog ?? 0}</span>
               )}
             </div>
-            {/* 工单 07/08/10 之前的临时兜底：现有页面是浅色样式，垫一层浅底保证可读 */}
-            <main className="legacy-surface">
+            {/* 工单 07/08 之前的临时兜底：现有页面是浅色样式，垫一层浅底保证可读 */}
+            <main
+              className={
+                route.kind === "due" || route.kind === "works" || route.kind === "walk"
+                  ? "legacy-surface"
+                  : "page-main"
+              }
+            >
               {route.kind === "due" && pack && dueQueue && (
                 <>
                   <DueReview

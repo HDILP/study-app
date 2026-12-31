@@ -70,7 +70,8 @@ export function StateTransfer({ canExport, onExport, onImport }: StateTransferPr
   }
 
   return (
-    <div className="state-transfer">
+    <section className="state-transfer scene-plate" aria-labelledby="state-transfer-title">
+      <h2 id="state-transfer-title" className="section-title">学习状态</h2>
       <div className="state-transfer-actions">
         <button
           type="button"
@@ -130,6 +131,6 @@ export function StateTransfer({ canExport, onExport, onImport }: StateTransferPr
           {message}
         </p>
       )}
-    </div>
+    </section>
   );
 }
