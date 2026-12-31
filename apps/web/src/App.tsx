@@ -13,6 +13,7 @@ import { DueReview } from "./DueReview";
 import { ImportPanel, type ImportResult } from "./ImportPanel";
 import { ReviewLog } from "./ReviewLog";
 import { SceneLayer } from "./scene/SceneLayer";
+import { SearchPage } from "./SearchPage";
 import { SequentialWalk } from "./SequentialWalk";
 import { SettingsPanel } from "./SettingsPanel";
 import { StartEmpty, StartPage } from "./StartPage";
@@ -270,12 +271,30 @@ export default function App() {
                   onOpenWork={(workId) => navigate({ kind: "walk", workId })}
                 />
               )}
+              {route.kind === "search" && pack && (
+                <SearchPage
+                  pack={pack}
+                  state={state}
+                  errorMarkingEnabled={settings.errorMarkingEnabled}
+                  examDate={settings.examDate}
+                  onRate={handleRate}
+                  onToggleCharacterError={handleToggleCharacterError}
+                  onView={(workId, unitId) =>
+                    navigate(
+                      unitId === null
+                        ? { kind: "walk", workId }
+                        : { kind: "walk", workId, locateUnitId: unitId },
+                    )
+                  }
+                />
+              )}
               {route.kind === "walk" && pack && (
                 <SequentialWalk
                   key={route.workId}
                   pack={pack}
                   state={state}
                   workId={route.workId}
+                  locateUnitId={route.locateUnitId}
                   errorMarkingEnabled={settings.errorMarkingEnabled}
                   examDate={settings.examDate}
                   onRate={handleRate}
@@ -302,6 +321,7 @@ export default function App() {
               {!pack &&
                 (route.kind === "due" ||
                   route.kind === "works" ||
+                  route.kind === "search" ||
                   route.kind === "walk" ||
                   route.kind === "typos") && <ImportPanel onImport={handleImport} />}
             </main>

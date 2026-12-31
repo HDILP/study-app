@@ -13,9 +13,14 @@ export function WorksPage({ pack, state, works, onOpenWork }: WorksPageProps) {
   const cards = useMemo(() => buildWorkCards(pack, state, works), [pack, state, works]);
   return (
     <section className="works-page" aria-labelledby="works-title">
-      <h2 id="works-title" className="works-title">
-        作品
-      </h2>
+      <header className="works-head">
+        <h2 id="works-title" className="works-title">
+          作品
+        </h2>
+        <a className="search-entry" href="#/search">
+          搜索
+        </a>
+      </header>
 
       {cards.length === 0 && <p className="works-empty">这个内容包里还没有作品。</p>}
 

@@ -5,14 +5,39 @@ export type Route =
   | { readonly kind: "start" }
   | { readonly kind: "due" }
   | { readonly kind: "works" }
-  | { readonly kind: "walk"; readonly workId: string }
+  | { readonly kind: "search" }
+  | { readonly kind: "walk"; readonly workId: string; readonly locateUnitId?: string }
   | { readonly kind: "typos" }
   | { readonly kind: "settings" }
   | { readonly kind: "import" };
 
 export const START_ROUTE: Route = { kind: "start" };
 
-const SIMPLE_ROUTES: ReadonlySet<string> = new Set(["due", "works", "typos", "settings", "import"]);
+const SIMPLE_ROUTES: ReadonlySet<string> = new Set([
+  "due",
+  "works",
+  "search",
+  "typos",
+  "settings",
+  "import",
+]);
+
+function queryValue(query: string, name: string): string | null {
+  for (const part of query.split("&")) {
+    if (part.length === 0) continue;
+    const eq = part.indexOf("=");
+    const key = eq === -1 ? part : part.slice(0, eq);
+    if (key !== name) continue;
+    const value = eq === -1 ? "" : part.slice(eq + 1);
+    try {
+      const decoded = decodeURIComponent(value);
+      return decoded.length > 0 ? decoded : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
 
 /**
  * 把 location.hash 解析成路由。空 hash 与无法识别的 hash 都回落到起始页。
@@ -20,7 +45,9 @@ const SIMPLE_ROUTES: ReadonlySet<string> = new Set(["due", "works", "typos", "se
  */
 export function parseRoute(hash: string): Route {
   const raw = hash.startsWith("#") ? hash.slice(1) : hash;
-  const path = raw.split("?")[0] ?? "";
+  const [pathPart, ...queryParts] = raw.split("?");
+  const path = pathPart ?? "";
+  const query = queryParts.join("?");
   const segments = path.split("/").filter((segment) => segment.length > 0);
   if (segments.length === 0) return START_ROUTE;
   const [head, ...rest] = segments;
@@ -34,7 +61,11 @@ export function parseRoute(hash: string): Route {
   } catch {
     return START_ROUTE;
   }
-  return workId.length === 0 ? START_ROUTE : { kind: "walk", workId };
+  if (workId.length === 0) return START_ROUTE;
+  const locateUnitId = queryValue(query, "unit");
+  return locateUnitId === null
+    ? { kind: "walk", workId }
+    : { kind: "walk", workId, locateUnitId };
 }
 
 export function routeHref(route: Route): string {
@@ -42,7 +73,9 @@ export function routeHref(route: Route): string {
     case "start":
       return "#/";
     case "walk":
-      return `#/walk/${encodeURIComponent(route.workId)}`;
+      return route.locateUnitId === undefined
+        ? `#/walk/${encodeURIComponent(route.workId)}`
+        : `#/walk/${encodeURIComponent(route.workId)}?unit=${encodeURIComponent(route.locateUnitId)}`;
     default:
       return `#/${route.kind}`;
   }
@@ -57,6 +90,8 @@ export function routeScene(route: Route): SceneStateName {
       return "review";
     case "works":
       return "works";
+    case "search":
+      return "search";
     case "walk":
       return "walk";
     case "typos":
