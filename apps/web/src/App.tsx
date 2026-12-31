@@ -234,8 +234,16 @@ export default function App() {
                 ← 起始页
               </a>
             </div>
-            {/* 到期复习已是深色场景样式；其余页面仍是浅色，暂垫一层浅底保证可读 */}
-            <main className={route.kind === "due" ? "due-main" : "legacy-surface"}>
+            {/* 到期复习已是深色场景样式；逐篇推进与作品列表暂垫浅底，其余页面落在深色场景里 */}
+            <main
+              className={
+                route.kind === "due"
+                  ? "due-main"
+                  : route.kind === "works" || route.kind === "walk"
+                    ? "legacy-surface"
+                    : "page-main"
+              }
+            >
               {route.kind === "due" && pack && dueQueue && (
                 <>
                   <DueReview

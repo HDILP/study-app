@@ -107,6 +107,10 @@ export function ReviewCard({
         height: window.innerHeight,
       }),
     );
+    // 卡片消失（队列走完）或切到下一题时收起揭示状态
+    return () => {
+      onRevealRef.current?.(null);
+    };
   }, [revealed, item.unitId]);
 
   const nextReviewText = revealed ? nextReviewLabel(pack, state, item.unitId, examDate) : null;
