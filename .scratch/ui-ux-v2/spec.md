@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done（工单 01–11 已完成并合入 `v2`；12 在 `ticket/12-ci-smoke-and-verify`，待推送后由 CI 确认）
 
 # 界面重做与推进位置（v2）
 
