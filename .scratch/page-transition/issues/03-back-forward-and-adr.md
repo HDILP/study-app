@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done（`ticket/03-back-forward-and-adr`，已合入 `v2`）
 
 - [ ] 后退 / 前进触发与前进相同的过渡，位移方向沿原路返回
 - [ ] 镜头不动的路由对改用历史方向（前进向左、后退向右）；镜头移动的路由对不因历史方向翻转
