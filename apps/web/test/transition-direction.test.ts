@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { SCENE_STATES } from "../src/scene/states";
 import { routeScene, type Route } from "../src/route";
 import { contentDirection, historyDirection } from "../src/transition/direction";
-import type { NavDirection } from "../src/transition/navDirection";
 
 const ROUTES: readonly Route[] = [
   { kind: "start" },
@@ -14,8 +13,6 @@ const ROUTES: readonly Route[] = [
   { kind: "settings" },
   { kind: "import" },
 ];
-
-const NAV_DIRECTIONS: readonly NavDirection[] = ["forward", "back"];
 
 function cam(route: Route): readonly [number, number] {
   return SCENE_STATES[routeScene(route)].cam;
@@ -32,7 +29,7 @@ describe("位移方向", () => {
         const dy = b[1] - a[1];
         if (Math.hypot(dx, dy) < 1e-6) continue;
         moved += 1;
-        const direction = contentDirection(a, b);
+        const direction = contentDirection(a, b, "forward");
         expect(Math.hypot(direction.x, direction.y), `${from.kind}→${to.kind}`).toBeCloseTo(1, 10);
         expect(direction.x * dx + direction.y * dy, `${from.kind}→${to.kind}`).toBeLessThan(0);
       }
@@ -64,17 +61,6 @@ describe("位移方向", () => {
       expect(cam(from)).toEqual(cam(to));
       expect(contentDirection(cam(from), cam(to), "forward")).toEqual({ x: -1, y: 0 });
       expect(contentDirection(cam(from), cam(to), "back")).toEqual({ x: 1, y: 0 });
-    }
-  });
-
-  it("不传历史方向时按前进算（镜头不动的路由对向左）", () => {
-    for (const navDirection of [undefined, ...NAV_DIRECTIONS]) {
-      const direction = contentDirection(
-        cam({ kind: "settings" }),
-        cam({ kind: "import" }),
-        navDirection,
-      );
-      expect(direction).toEqual(navDirection === "back" ? { x: 1, y: 0 } : { x: -1, y: 0 });
     }
   });
 });

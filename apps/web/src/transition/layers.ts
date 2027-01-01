@@ -94,8 +94,8 @@ export function planLayers(
   options: {
     readonly reducedMotion?: boolean;
     /** 这次导航的历史方向：只在镜头不动的路由对上决定位移方向。 */
-    readonly navDirection?: NavDirection;
-  } = {},
+    readonly navDirection: NavDirection;
+  },
 ): LayerPlan {
   const id = snapshots.reduce((max, snapshot) => Math.max(max, snapshot.id), 0) + 1;
   const top = snapshots[snapshots.length - 1];

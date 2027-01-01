@@ -65,17 +65,22 @@ describe("历史方向：追踪器", () => {
     expect(trackHashChange(popped, entry(2)).tracker.direction).toBe("forward");
   });
 
-  it("认不出序号的条目：不猜方向，沿用上一次", () => {
-    const back = { idx: 3, direction: "back" } as const;
-    expect(trackPopState(back, null)).toEqual(back);
-    expect(trackPopState(back, {})).toEqual(back);
+  it("推入时浏览器也会先发 popstate（Chromium）：没有序号的 popstate 不改方向", () => {
+    const tracker = createNavTracker(2);
+    expect(trackPopState(tracker, null)).toEqual(tracker);
+    expect(trackPopState(tracker, {})).toEqual(tracker);
+    // 随后的 hashchange 才按新推入的条目处理
+    expect(trackHashChange(trackPopState(tracker, null), null)).toEqual({
+      tracker: { idx: 3, direction: "forward" },
+      stampIdx: 3,
+    });
   });
 
-  it("后退到认不出序号的条目：popstate 不改方向，hashchange 按前进补序号", () => {
-    const popped = trackPopState(createNavTracker(2), null);
-    expect(popped.direction).toBe("forward");
-    const hashed = trackHashChange(popped, null);
-    expect(hashed.tracker).toEqual({ idx: 3, direction: "forward" });
-    expect(hashed.stampIdx).toBe(3);
+  it("已知局限：遍历到认不出序号的历史条目与新推入的条目无法区分，同样按前进补序号", () => {
+    // 两者的事件序列一样（先 popstate 再 hashchange，state 都是 null），
+    // 所以遍历到这类条目也会被当成新推入的条目；之后回到有序号的条目时方向可能失真一次
+    const popped = trackPopState({ idx: 2, direction: "back" }, null);
+    expect(popped).toEqual({ idx: 2, direction: "back" });
+    expect(trackHashChange(popped, null).tracker).toEqual({ idx: 3, direction: "forward" });
   });
 });

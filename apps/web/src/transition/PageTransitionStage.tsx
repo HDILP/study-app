@@ -22,7 +22,7 @@ export interface PageTransitionStageProps {
   /** 本次路由变化的时间线：与场景镜头共用，页面过渡在提交时给它盖章 */
   readonly transition?: TransitionTimeline | null;
   /** 这次导航的历史方向：只在镜头不动的路由对上决定位移方向（前进向左、后退向右）。 */
-  readonly navDirection?: NavDirection;
+  readonly navDirection: NavDirection;
   readonly renderPage: (route: Route) => ReactNode;
 }
 
@@ -98,12 +98,12 @@ export function PageTransitionStage({
   route,
   routeKey,
   transition = null,
-  navDirection = "forward",
+  navDirection,
   renderPage,
 }: PageTransitionStageProps) {
   const reducedMotion = useReducedMotion();
   const [layers, setLayers] = useState<readonly LayerMotion[]>(
-    () => planLayers([], { key: routeKey, route }).layers,
+    () => planLayers([], { key: routeKey, route }, { reducedMotion, navDirection }).layers,
   );
   const layersRef = useRef(layers);
   layersRef.current = layers;

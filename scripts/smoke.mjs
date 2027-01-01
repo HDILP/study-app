@@ -612,6 +612,33 @@ async function checkBackForward(page) {
     await advance(page, 600);
     await waitForLayerCount(page, 1);
   };
+  /** 等某一页成为进场层。 */
+  const waitEntering = (selector) =>
+    page.waitForFunction(
+      (sel) => document.querySelector(`.page-layer-entering ${sel}`) !== null,
+      selector,
+      POLL,
+    );
+  /** 两页同时在场，退场 / 进场分别是这两页。 */
+  const assertPair = (stage, leavingPage, enteringPage, label) => {
+    assert(stage.layers.length === 2, `${label}：应两页同时在场，实际 ${stage.layers.length} 页`);
+    const [leaving, entering] = stage.layers;
+    assert(
+      leaving.role === "leaving" && leaving.page === leavingPage,
+      `${label}：退场层应是 ${leavingPage}，实际 ${leaving.role}/${leaving.page}`,
+    );
+    assert(
+      entering.role === "entering" && entering.page === enteringPage,
+      `${label}：进场层应是 ${enteringPage}，实际 ${entering.role}/${entering.page}`,
+    );
+  };
+  /** 镜头不动的路由对：进场页起点只在水平方向上距原位 28px（左负右正）。 */
+  const assertHorizontalShift = (layer, expectedX, label) => {
+    assert(
+      Math.abs(layer.x - expectedX) < 0.05 && layer.y === 0,
+      `${label}：进场页起点应在 x=${expectedX}，实际 (${layer.x}, ${layer.y})`,
+    );
+  };
 
   await openStage(page, "#/", ".start-page");
   assert((await navIdx()) === 0, "直接打开的条目应补上序号 0");
@@ -619,13 +646,9 @@ async function checkBackForward(page) {
   // 推入：起始页 → 作品列表（镜头移动）
   await navigateTo(page, "#/works", ".works-page");
   assert((await navIdx()) === 1, "新推入的条目应补上递增的序号");
-  const forward = await page.evaluate(readStage);
-  assert(forward.layers.length === 2, "推入时两页应同时在场");
-  assert(
-    forward.layers[0].page === "start" && forward.layers[1].page === "works",
-    "推入时退场的是起始页、进场的是作品列表",
-  );
-  const forwardEntering = forward.layers[1];
+  let stage = await page.evaluate(readStage);
+  assertPair(stage, "start", "works", "推入");
+  const forwardEntering = stage.layers[1];
   assert(
     Math.abs(Math.hypot(forwardEntering.x, forwardEntering.y) - 28) < 0.05,
     "推入时进场页起点应距原位 28px",
@@ -641,17 +664,9 @@ async function checkBackForward(page) {
 
   // 真实后退：沿原路返回
   await page.goBack();
-  await page.waitForFunction(
-    () => document.querySelector(".page-layer-entering .start-page") !== null,
-    null,
-    POLL,
-  );
-  let stage = await page.evaluate(readStage);
-  assert(stage.layers.length === 2, "后退时两页应同时在场");
-  assert(
-    stage.layers[0].page === "works" && stage.layers[1].page === "start",
-    "后退时退场的是刚离开的作品列表、进场的是起始页",
-  );
+  await waitEntering(".start-page");
+  stage = await page.evaluate(readStage);
+  assertPair(stage, "works", "start", "后退");
   assert(
     Math.abs(stage.layers[1].x + forwardEntering.x) < 0.05 &&
       Math.abs(stage.layers[1].y + forwardEntering.y) < 0.05,
@@ -669,13 +684,9 @@ async function checkBackForward(page) {
 
   // 真实前进（遍历历史）：与推入时同向
   await page.goForward();
-  await page.waitForFunction(
-    () => document.querySelector(".page-layer-entering .works-page") !== null,
-    null,
-    POLL,
-  );
+  await waitEntering(".works-page");
   stage = await page.evaluate(readStage);
-  assert(stage.layers.length === 2, "前进时两页应同时在场");
+  assertPair(stage, "start", "works", "前进");
   assert(
     Math.abs(stage.layers[1].x - forwardEntering.x) < 0.05 &&
       Math.abs(stage.layers[1].y - forwardEntering.y) < 0.05,
@@ -689,16 +700,8 @@ async function checkBackForward(page) {
   await settle();
   await navigateTo(page, "#/import", ".import-page");
   stage = await page.evaluate(readStage);
-  assert(
-    stage.layers.length === 2 &&
-      stage.layers[0].page === "settings" &&
-      stage.layers[1].page === "import",
-    "设置 ↔ 导入导出也应两页同时在场",
-  );
-  assert(
-    Math.abs(stage.layers[1].x - 28) < 0.05 && stage.layers[1].y === 0,
-    `镜头不动 + 前进：进场页应从右侧 28px 处滑入，实际 (${stage.layers[1].x}, ${stage.layers[1].y})`,
-  );
+  assertPair(stage, "settings", "import", "设置 → 导入导出");
+  assertHorizontalShift(stage.layers[1], 28, "镜头不动 + 前进");
   await advance(page, 97);
   stage = await page.evaluate(readStage);
   assert(stage.layers[0].x < 0 && stage.layers[0].y === 0, "镜头不动 + 前进：旧页应向左滑出");
@@ -709,22 +712,10 @@ async function checkBackForward(page) {
   await settle();
 
   await page.goBack();
-  await page.waitForFunction(
-    () => document.querySelector(".page-layer-entering .settings-page") !== null,
-    null,
-    POLL,
-  );
+  await waitEntering(".settings-page");
   stage = await page.evaluate(readStage);
-  assert(
-    stage.layers.length === 2 &&
-      stage.layers[0].page === "import" &&
-      stage.layers[1].page === "settings",
-    "后退到设置页时也应两页同时在场",
-  );
-  assert(
-    Math.abs(stage.layers[1].x + 28) < 0.05 && stage.layers[1].y === 0,
-    `镜头不动 + 后退：进场页应从左侧 28px 处滑入，实际 (${stage.layers[1].x}, ${stage.layers[1].y})`,
-  );
+  assertPair(stage, "import", "settings", "导入导出 → 设置（后退）");
+  assertHorizontalShift(stage.layers[1], -28, "镜头不动 + 后退");
   await advance(page, 97);
   stage = await page.evaluate(readStage);
   assert(stage.layers[0].x > 0 && stage.layers[0].y === 0, "镜头不动 + 后退：旧页应向右滑出");

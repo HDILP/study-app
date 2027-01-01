@@ -19,7 +19,7 @@ export function historyDirection(direction: NavDirection): Direction {
 export function contentDirection(
   fromCam: readonly [number, number],
   toCam: readonly [number, number],
-  navDirection: NavDirection = "forward",
+  navDirection: NavDirection,
 ): Direction {
   const dx = toCam[0] - fromCam[0];
   const dy = toCam[1] - fromCam[1];

@@ -35,7 +35,12 @@ export function createNavTracker(idx: number): NavTracker {
   return { idx, direction: "forward" };
 }
 
-/** popstate：浏览器遍历历史条目。认不出序号就不猜方向，沿用上一次。 */
+/**
+ * popstate：浏览器遍历历史条目。
+ *
+ * 推入新条目时浏览器也会先发一次 popstate（Chromium），所以没有序号并不说明这是遍历：
+ * 这种情况不改方向，留给随后的 hashchange 按新推入的条目处理。
+ */
 export function trackPopState(tracker: NavTracker, state: unknown): NavTracker {
   const idx = readNavIdx(state);
   if (idx === null) return tracker;
@@ -50,7 +55,15 @@ export interface HashChangeOutcome {
 
 /**
  * hashchange：每次条目变化后浏览器都会补发。
- * 条目已有序号说明是后退 / 前进，方向已经在 popstate 里算过；没有序号就是新推入的条目，按前进并补序号。
+ *
+ * 条目已有序号说明是后退 / 前进，方向已经在 popstate 里算过；
+ * 没有序号就按新推入的条目处理：前进，并补上递增的序号。
+ *
+ * 已知局限：遍历到认不出序号的历史条目（序号是这一版才开始打的，老版本留下的条目上没有）
+ * 与新推入的条目在事件上完全一样——都是先 popstate 再 hashchange，state 都是 null——
+ * 所以也会被当成新推入的条目：方向按前进算，序号补成当前 +1。
+ * 之后回到有序号的条目时，这个猜出来的序号可能让方向判断失真一次。
+ * 只影响设置 ↔ 导入导出这一对页面的位移方向。
  */
 export function trackHashChange(tracker: NavTracker, state: unknown): HashChangeOutcome {
   const idx = readNavIdx(state);
