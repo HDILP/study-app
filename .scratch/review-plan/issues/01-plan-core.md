@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done（`ticket/01-plan-core`，已合入 `v2`）
 
 - [ ] 设置里的计划可写出、可读回，round-trip 一致
 - [ ] 缺失或形状不对的计划回落为「全部 + 无期限」，不影响其他设置字段
