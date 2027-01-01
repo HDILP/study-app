@@ -1,4 +1,5 @@
 const EXAM_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export interface ExamDateParts {
   readonly year: number;
@@ -30,6 +31,20 @@ export function parseExamDateParts(value: string): ExamDateParts | null {
 
 export function isValidExamDate(value: string): boolean {
   return parseExamDateParts(value) !== null;
+}
+
+/** 距某日期（YYYY-MM-DD，按 UTC 零点）的天数：向上取整；未设置返回 null；已过为负。 */
+export function daysUntilDate(now: string | Date, date?: string | null): number | null {
+  const normalized = normalizeExamDate(date);
+  if (normalized === null) return null;
+  const parts = parseExamDateParts(normalized)!;
+  const target = Date.UTC(parts.year, parts.month - 1, parts.day);
+  const nowDate = now instanceof Date ? now : new Date(now);
+  if (Number.isNaN(nowDate.getTime())) {
+    throw new Error(`无效的时间：${String(now)}`);
+  }
+  const days = Math.ceil((target - nowDate.getTime()) / MS_PER_DAY);
+  return days === 0 ? 0 : days;
 }
 
 /** null/undefined/空串视为未设置（null）；非法值抛错。 */

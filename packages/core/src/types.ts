@@ -44,6 +44,16 @@ export interface LearningState {
   readonly walkPositions?: readonly WalkPosition[];
 }
 
+/** 复习计划：复习范围（单元键与题型）加期限。它只排「覆盖」的节奏，不改调度器。 */
+export interface ReviewPlan {
+  /** 单元键 "<book>/<unit>"；省略或空数组表示全部 */
+  readonly units?: readonly string[];
+  /** 只算这些题型；省略或空数组表示全部 */
+  readonly unitKinds?: readonly UnitKind[];
+  /** "YYYY-MM-DD"；null/undefined 表示不设期限 */
+  readonly deadline?: string | null;
+}
+
 /** 学习者设置。不是复习记录，但随学习状态文件一起导出。所有字段可选，解析时补默认值。 */
 export interface StudySettings {
   /** "YYYY-MM-DD"，null/undefined 表示未设置 */
@@ -52,6 +62,8 @@ export interface StudySettings {
   readonly dailyCap?: number;
   /** 默认 true */
   readonly errorMarkingEnabled?: boolean;
+  /** 复习计划；缺省表示全部范围且无期限 */
+  readonly plan?: ReviewPlan;
 }
 
 export interface BookInfo {

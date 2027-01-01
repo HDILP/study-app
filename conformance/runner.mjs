@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 
 export const CONFORMANCE_SCHEMA = "study-app/conformance@1";
-export const CONFORMANCE_VERSION = "1.1.0";
+export const CONFORMANCE_VERSION = "1.2.0";
 
 export const REQUIRED_ADAPTER_EXPORTS = Object.freeze([
   "importContentPack",

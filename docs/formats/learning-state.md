@@ -86,8 +86,19 @@
 | `examDate` | string \| null | `null` | 考试日期，`YYYY-MM-DD`；`null` 表示未设置 |
 | `dailyCap` | number | `100` | 每日复习上限，正整数 |
 | `errorMarkingEnabled` | boolean | `true` | 是否开启错字标记 |
+| `plan` | object | 省略 | 复习计划（范围与期限）。省略表示全部范围且无期限，见下文 |
 
-整个 `settings` 字段缺失时，解析结果中不包含设置；消费方按上表默认值处理。若 `settings` 存在但只给出部分字段，解析结果会补全全部三个字段。
+整个 `settings` 字段缺失时，解析结果中不包含设置；消费方按上表默认值处理。若 `settings` 存在但只给出部分字段，解析结果会补全前三个字段；`plan` 缺失时不补，解析结果里也不含该字段。
+
+`plan` 对象（复习计划）：
+
+| 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `units` | string[] | `[]` | 复习范围的单元键（`<book>/<unit>`）；空数组表示全部。不在当前内容包里的键在计算时忽略，不主动丢弃 |
+| `unitKinds` | string[] | `[]` | 只算这些题型，取值 `sentence` / `annotation` / `translation` / `word` / `phrase`；空数组表示全部 |
+| `deadline` | string \| null | `null` | 期限，`YYYY-MM-DD`；`null` 表示不设期限 |
+
+复习计划只排「覆盖」的节奏（范围内还有多少单元没复习过、按期限每天该过几个），**不改变调度结果**：它既不提前复习未到期的单元，也不改到期判定与目标留存率（见 ADR-0014）。`plan` 形状不对（`units` 不是非空字符串数组、`unitKinds` 含未知取值、`deadline` 不是合法日期）时，参考实现整体忽略 `plan`，按「全部范围 + 无期限」处理，不因此拒绝整份文件。
 
 ## 时间格式
 
