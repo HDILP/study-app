@@ -13,7 +13,13 @@ describe("hash 路由解析", () => {
     expect(parseRoute("#/works")).toEqual({ kind: "works" });
     expect(parseRoute("#/typos")).toEqual({ kind: "typos" });
     expect(parseRoute("#/settings")).toEqual({ kind: "settings" });
+    expect(parseRoute("#/plan")).toEqual({ kind: "plan" });
     expect(parseRoute("#/import")).toEqual({ kind: "import" });
+  });
+
+  it("计划页落在安静的设置场景态", () => {
+    expect(routeScene({ kind: "plan" })).toBe("settings");
+    expect(routeHref({ kind: "plan" })).toBe("#/plan");
   });
 
   it("逐篇推进带作品 id，编码与未编码路径都认", () => {

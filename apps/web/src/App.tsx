@@ -11,6 +11,7 @@ import { CharacterErrorsPage } from "./CharacterErrorsPage";
 import { toggleCharacterError } from "./characterErrors";
 import { DueReview } from "./DueReview";
 import { ImportPanel, type ImportResult } from "./ImportPanel";
+import { PlanPage } from "./PlanPage";
 import { ReviewLog } from "./ReviewLog";
 import { SceneLayer } from "./scene/SceneLayer";
 import { SearchPage } from "./SearchPage";
@@ -193,6 +194,12 @@ export default function App() {
     setSettings(normalizeStudySettings(next));
   }
 
+  function handlePlanChange(plan: ResolvedStudySettings["plan"]) {
+    const next = normalizeStudySettings({ ...settings, plan });
+    saveSettings(next);
+    setSettings(next);
+  }
+
   function handleStateExport(): ImportResult {
     if (!pack) {
       return { ok: false, error: "请先导入内容包再导出学习状态" };
@@ -331,6 +338,14 @@ export default function App() {
           {pageRoute.kind === "settings" && (
             <SettingsPanel settings={settings} onSave={handleSaveSettings} />
           )}
+          {pageRoute.kind === "plan" && pack && (
+            <PlanPage
+              pack={pack}
+              state={state}
+              plan={settings.plan}
+              onPlanChange={handlePlanChange}
+            />
+          )}
           {pageRoute.kind === "import" && (
             <>
               <ImportPanel
@@ -345,6 +360,7 @@ export default function App() {
               pageRoute.kind === "works" ||
               pageRoute.kind === "search" ||
               pageRoute.kind === "walk" ||
+              pageRoute.kind === "plan" ||
               pageRoute.kind === "typos") && <ImportPanel onImport={handleImport} />}
         </main>
       </div>

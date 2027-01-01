@@ -139,6 +139,7 @@ const ROUTES = [
   },
   { name: "typos", hash: "#/typos", scene: "typos", selector: ".typos-page", text: "错字" },
   { name: "settings", hash: "#/settings", scene: "settings", selector: ".settings-page", text: "设置" },
+  { name: "plan", hash: "#/plan", scene: "settings", selector: ".plan-page", text: "复习计划" },
   { name: "import", hash: "#/import", scene: "settings", selector: ".import-page", text: "内容包" },
   { name: "search", hash: "#/search", scene: "search", selector: ".search-page", text: "搜索" },
 ];
