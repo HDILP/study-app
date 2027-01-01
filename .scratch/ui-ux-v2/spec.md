@@ -1,5 +1,7 @@
 Status: done（工单 01–12 全部完成并合入 `v2`；2026-12-31 推送 `v2` 后 GitHub Actions 三个作业全部通过）
 
+后续变更（2027-01-01）：范围抽屉与起始页双门已被 `.scratch/review-plan/spec.md` 取代——范围与题型改在计划页（`#/plan`）设置，起始页上门改为「今日」卡。本文件保留为 v2 当时的设计记录。
+
 # 界面重做与推进位置（v2）
 
 ## Problem Statement
