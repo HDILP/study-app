@@ -1189,7 +1189,7 @@ a:focus-visible {
   }
 }
 /* ===== 全局场景层（工单 05）=====
-   一块画布固定铺满视口；内容层是普通 DOM，通过 CSS 变量随镜头位移与缩放。 */
+   一块画布固定铺满视口；内容层是普通 DOM，位移与模糊由页面过渡负责（工单 01）。 */
 
 .scene-root {
   position: fixed;
@@ -1236,18 +1236,10 @@ a:focus-visible {
   opacity: calc(var(--scene-fallback-dim) * 0.78);
 }
 
-/* 内容层：随镜头位移与缩放。只在推移中模糊，静止时保持清晰。 */
-.scene-content {
+/* 内容层：压在场景之上，不再随镜头位移与缩放。 */
+.page-stage {
   position: relative;
   z-index: 1;
-  transform: translate3d(var(--scene-shift-x, 0px), var(--scene-shift-y, 0px), 0)
-    scale(var(--scene-shift-scale, 1));
-  transform-origin: 50% 38%;
-}
-
-.scene-content[data-scene-moving="true"] {
-  filter: blur(var(--scene-shift-blur, 0px));
-  will-change: transform, filter;
 }
 
 /* 亮带上的文字衬底：半透明深色 + 背景模糊，压在极光上也读得清。 */
@@ -1259,11 +1251,38 @@ a:focus-visible {
   -webkit-backdrop-filter: blur(14px) saturate(1.15);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .scene-content {
-    transform: none;
-    filter: none;
-  }
+/* ===== 页面过渡（工单 01）=====
+   过渡舞台同时挂载退场页与进场页：旧页冻结成一层固定不动的画面退场，新页在文档流里从顶部开始。 */
+
+.page-layer {
+  position: relative;
+  z-index: 2;
+}
+
+/* 退场层：固定在视口上、内容裁到视口大小，冻结在原来的滚动位置；不可交互。 */
+.page-layer-leaving,
+.page-layer-fading {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* 参与过渡的两页：停掉挂载时自带的 rise 220ms 动画，由过渡独占两页的 opacity / transform。
+   只作用在带标记的图层里，不全局禁动画；标记只加不删（摘掉会让动画重播一遍）。 */
+.page-layer-static,
+.page-layer-static * {
+  animation: none !important;
+}
+
+/* 方向性模糊用的内联滤镜：零尺寸，但必须留在文档里（display:none 会让 url(#id) 失效）。 */
+.page-transition-filters {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 /* ===== 路由外壳与起始页（工单 06）===== */

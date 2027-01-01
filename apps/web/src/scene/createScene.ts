@@ -17,10 +17,9 @@ import {
 import { BLUR_FRAG, COMPOSITE_FRAG, SCENE_FRAG, THRESHOLD_FRAG, VERT } from "./shaders";
 import {
   SCENE_STATES,
-  SCENE_TWEEN_MS,
+  SCENE_DEFAULT_TWEEN_MS,
   blendSceneStates,
-  contentShift,
-  type ContentShift,
+  easeInOutCubic,
   type SceneState,
   type SceneStateName,
 } from "./states";
@@ -34,14 +33,23 @@ export type SceneQuality = "full" | "lean" | "plain" | "still";
 export interface SceneFrame {
   /** 当前（可能正在补间中的）场景参数 */
   readonly state: SceneState;
-  /** 内容层随镜头的位移与缩放 */
-  readonly shift: ContentShift;
   readonly quality: SceneQuality;
+}
+
+/**
+ * 一次场景补间的时间线：起点、时长与进度函数都由外部给。
+ * 页面过渡传入共享的时间线，镜头与页面图层才是同一个动作。
+ */
+export interface SceneTween {
+  /** 起点（毫秒，与 requestAnimationFrame 时间戳同一基准）；null 表示还没盖章 */
+  startedAt: number | null;
+  readonly durationMs: number;
+  readonly progress: (k: number) => number;
 }
 
 export interface CreateSceneOptions {
   readonly state?: SceneStateName;
-  /** 减少动态效果：时间冻结、切换瞬时、不推内容层、不做揭示亮光 */
+  /** 减少动态效果：时间冻结、切换瞬时、不做揭示亮光 */
   readonly reducedMotion?: boolean;
   readonly quality?: SceneQuality | "auto";
   /** 起始时间（秒）：让首屏不是 t=0 的空场 */
@@ -52,7 +60,8 @@ export interface CreateSceneOptions {
 }
 
 export interface SceneController {
-  setState(name: SceneStateName, options?: { instant?: boolean }): void;
+  /** 切到新状态并补间；tween 缺省时用默认时长与缓动（非页面过渡的状态切换） */
+  setState(name: SceneStateName, options?: { instant?: boolean; tween?: SceneTween }): void;
   /** 在视口归一化坐标（0..1，y 向下）处亮一下，用于揭示答案 */
   pulseReveal(x: number, y: number): void;
   setReducedMotion(reduced: boolean): void;
@@ -82,8 +91,6 @@ const REVEAL_FALL_MS = 1100;
 const SLOW_FRAME_MS = 36;
 const SAMPLE_WINDOW = 40;
 const WARMUP_FRAMES = 20;
-
-const NO_SHIFT: ContentShift = { x: 0, y: 0, scale: 1, blur: 0 };
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const k = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
@@ -201,8 +208,7 @@ export function createScene(canvas: HTMLCanvasElement, options: CreateSceneOptio
   let current: SceneState = SCENE_STATES[targetName];
   let from: SceneState | null = null;
   let to: SceneState | null = null;
-  let tweenStart = 0;
-  let shift: ContentShift = NO_SHIFT;
+  let tween: SceneTween | null = null;
   let time = options.time ?? 42;
   let revealStart = -1;
   let reveal = 0;
@@ -270,7 +276,10 @@ export function createScene(canvas: HTMLCanvasElement, options: CreateSceneOptio
     }
   }
 
-  function setState(name: SceneStateName, stateOptions: { instant?: boolean } = {}) {
+  function setState(
+    name: SceneStateName,
+    stateOptions: { instant?: boolean; tween?: SceneTween } = {},
+  ) {
     if (name === targetName) return;
     targetName = name;
     const next = SCENE_STATES[name];
@@ -278,13 +287,17 @@ export function createScene(canvas: HTMLCanvasElement, options: CreateSceneOptio
       current = next;
       from = null;
       to = null;
-      shift = NO_SHIFT;
+      tween = null;
       dirty = true;
       return;
     }
     from = current;
     to = next;
-    tweenStart = performance.now();
+    tween = stateOptions.tween ?? {
+      startedAt: performance.now(),
+      durationMs: SCENE_DEFAULT_TWEEN_MS,
+      progress: easeInOutCubic,
+    };
     dirty = true;
   }
 
@@ -303,7 +316,7 @@ export function createScene(canvas: HTMLCanvasElement, options: CreateSceneOptio
       if (to) current = to;
       from = null;
       to = null;
-      shift = NO_SHIFT;
+      tween = null;
       revealStart = -1;
       reveal = 0;
     }
@@ -379,16 +392,17 @@ export function createScene(canvas: HTMLCanvasElement, options: CreateSceneOptio
     const dtMs = lastNow === null ? 1000 / 60 : now - lastNow;
     lastNow = now;
 
-    if (to && from) {
-      const k = (now - tweenStart) / SCENE_TWEEN_MS;
+    if (to && from && tween) {
+      // 页面过渡没盖章时（过渡没跑）自己盖，避免镜头停在起点
+      if (tween.startedAt === null) tween.startedAt = now;
+      const k = (now - tween.startedAt) / tween.durationMs;
       if (k >= 1) {
         current = to;
-        shift = NO_SHIFT;
         from = null;
         to = null;
+        tween = null;
       } else {
-        current = blendSceneStates(from, to, k);
-        shift = contentShift(from, to, k);
+        current = blendSceneStates(from, to, tween.progress(k));
       }
       dirty = true;
     }
@@ -405,7 +419,7 @@ export function createScene(canvas: HTMLCanvasElement, options: CreateSceneOptio
       dirty = false;
     }
 
-    options.onFrame?.({ state: current, shift, quality });
+    options.onFrame?.({ state: current, quality });
   }
 
   function handleContextLost(event: Event) {

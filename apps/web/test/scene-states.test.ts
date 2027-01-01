@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   SCENE_STATES,
   SCENE_STATE_NAMES,
-  SCENE_TWEEN_MS,
+  SCENE_DEFAULT_TWEEN_MS,
   blendSceneStates,
-  contentShift,
   isSceneStateName,
   scrimTier,
   type SceneState,
   type SceneStateName,
 } from "../src/scene/states";
+import { curveProgress } from "../src/transition/curve";
 
 const NUMERIC_KEYS = ["aurora", "side", "trails", "stars", "warm", "dim", "zoom", "scrim"] as const;
 
@@ -91,7 +91,7 @@ describe("场景补间", () => {
     expectSameState(blendSceneStates(SCENE_STATES.start, SCENE_STATES.typos, Number.NaN), SCENE_STATES.start);
   });
 
-  it("缓动对称且单调：0.5 处两向一致，中点落在两端之间", () => {
+  it("对称且单调：0.5 处两向一致，中点落在两端之间", () => {
     const forward = blendSceneStates(SCENE_STATES.works, SCENE_STATES.settings, 0.5);
     const backward = blendSceneStates(SCENE_STATES.settings, SCENE_STATES.works, 0.5);
     expectSameState(forward, backward);
@@ -108,50 +108,21 @@ describe("场景补间", () => {
     expect(JSON.stringify(SCENE_STATES.start)).toBe(before);
   });
 
-  it("补间时长约一秒", () => {
-    expect(SCENE_TWEEN_MS).toBeGreaterThanOrEqual(900);
-    expect(SCENE_TWEEN_MS).toBeLessThanOrEqual(1400);
-  });
-});
-
-describe("内容层随镜头位移", () => {
-  it("两端归零：起止都不位移、不缩放、不模糊", () => {
-    for (const k of [0, 1, -1, 2, Number.NaN]) {
-      const shift = contentShift(SCENE_STATES.start, SCENE_STATES.typos, k);
-      expect(shift.x).toBe(0);
-      expect(shift.y).toBe(0);
-      expect(shift.scale).toBe(1);
-      expect(shift.blur).toBe(0);
-    }
-  });
-
-  it("中段位移与镜头方向相反，峰值 44px，缩放 1.02，模糊 8px", () => {
+  it("页面过渡时补间由过渡时间线驱动：进度函数来自外部，场景层不再自带缓动", () => {
     const from = SCENE_STATES.start;
-    const to = SCENE_STATES.typos;
-    const shift = contentShift(from, to, 0.5);
-    const dx = to.cam[0] - from.cam[0];
-    const dy = to.cam[1] - from.cam[1];
-    const length = Math.hypot(shift.x, shift.y);
-    expect(length).toBeCloseTo(44, 6);
-    expect(shift.x * dx + shift.y * dy).toBeLessThan(0);
-    expect(shift.scale).toBeCloseTo(1.02, 6);
-    expect(shift.blur).toBeCloseTo(8, 6);
+    const to = SCENE_STATES.review;
+    const k = 0.25;
+    const linear = blendSceneStates(from, to, k);
+    const driven = blendSceneStates(from, to, curveProgress(k));
+    expect(linear.cam[0]).toBeCloseTo(from.cam[0] + (to.cam[0] - from.cam[0]) * 0.25, 10);
+    // 过渡曲线在时间分数 0.25 处进度已是 0.5037：镜头比线性多走了一倍
+    expect(driven.cam[0]).toBeCloseTo(from.cam[0] + (to.cam[0] - from.cam[0]) * 0.5037, 4);
+    expect(driven.cam[0]).toBeGreaterThan(linear.cam[0]);
   });
 
-  it("镜头不动时内容层不动（揭示答案只亮一下，不推内容）", () => {
-    for (const k of [0.2, 0.5, 0.8]) {
-      const shift = contentShift(SCENE_STATES.review, SCENE_STATES.revealed, k);
-      expect(shift.x).toBe(0);
-      expect(shift.y).toBe(0);
-      expect(shift.scale).toBe(1);
-      expect(shift.blur).toBe(0);
-    }
-  });
-
-  it("小镜头位移只推一点点，不超过峰值", () => {
-    const shift = contentShift(SCENE_STATES.works, SCENE_STATES.search, 0.5);
-    const length = Math.hypot(shift.x, shift.y);
-    expect(length).toBeGreaterThan(0);
-    expect(length).toBeLessThan(44);
+  it("非页面过渡的状态切换（揭示答案）沿用默认补间：约一秒", () => {
+    expect(SCENE_DEFAULT_TWEEN_MS).toBeGreaterThanOrEqual(900);
+    expect(SCENE_DEFAULT_TWEEN_MS).toBeLessThanOrEqual(1400);
   });
 });
+

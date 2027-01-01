@@ -29,6 +29,8 @@ import {
 } from "./settings";
 import { importLearningStateText } from "./stateImport";
 import { buildStartPageData } from "./startPage";
+import { PageTransitionStage } from "./transition/PageTransitionStage";
+import { createTimeline, type TransitionTimeline } from "./transition/timeline";
 import { recordWalkPosition } from "./walkPosition";
 import {
   loadContentPack,
@@ -67,7 +69,6 @@ export default function App() {
   const [vocabKind, setVocabKind] = useState<VocabKindSelection>("all");
   // 到期复习揭示答案时亮一下场景：seq 每次揭示自增，作为 SceneLayer 的 revealKey
   const [reviewReveal, setReviewReveal] = useState<{ seq: number; at: RevealPoint } | null>(null);
-  const contentRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     stateRef.current = state;
@@ -101,6 +102,13 @@ export default function App() {
 
   const works = useMemo(() => (pack ? listWorks(pack) : []), [pack]);
   const routeKey = routeHref(route);
+  // 每次路由变化建一条时间线：页面图层与场景镜头共用同一个起点、时长与进度函数
+  const [transition, setTransition] = useState<TransitionTimeline | null>(null);
+  const plannedRouteKeyRef = useRef(routeKey);
+  if (plannedRouteKeyRef.current !== routeKey) {
+    plannedRouteKeyRef.current = routeKey;
+    setTransition((prev) => createTimeline((prev?.id ?? 0) + 1));
+  }
   useEffect(() => {
     setReviewReveal(null);
   }, [routeKey]);
@@ -221,120 +229,128 @@ export default function App() {
   );
   const reviewLog = state.reviews.length > 0 && <ReviewLog reviews={state.reviews} />;
 
+  /** 一页的内容。过渡期间退场页与进场页各渲染一次，各用各的路由。 */
+  function renderPage(pageRoute: Route) {
+    return pageRoute.kind === "start" ? (
+      pack && startData ? (
+        <StartPage pack={pack} data={startData} />
+      ) : (
+        <StartEmpty />
+      )
+    ) : (
+      <div className="app-shell">
+        <div className="page-bar">
+          {/* 逐篇推进从作品列表进来，返回也回作品列表；其余页面回起始页。单一一处返回。 */}
+          {pageRoute.kind === "walk" ? (
+            <a className="back-link" href="#/works">
+              ← 作品列表
+            </a>
+          ) : (
+            <a className="back-link" href="#/">
+              ← 起始页
+            </a>
+          )}
+        </div>
+        {/* 到期复习走深色场景样式；其余页面直接落在深色场景里 */}
+        <main className={pageRoute.kind === "due" ? "due-main" : "page-main"}>
+          {pageRoute.kind === "due" && pack && dueQueue && (
+            <>
+              <DueReview
+                pack={pack}
+                state={state}
+                settings={settings}
+                queue={dueQueue}
+                selectedUnits={dueScopeUnits}
+                onSelectedUnitsChange={setDueScopeUnits}
+                vocabKind={vocabKind}
+                onVocabKindChange={setVocabKind}
+                onRate={handleRate}
+                onToggleCharacterError={handleToggleCharacterError}
+                onReveal={handleReviewReveal}
+              />
+              {reviewLog}
+            </>
+          )}
+          {pageRoute.kind === "works" && pack && (
+            <WorksPage
+              pack={pack}
+              state={state}
+              works={works}
+              onOpenWork={(workId) => navigate({ kind: "walk", workId })}
+            />
+          )}
+          {pageRoute.kind === "search" && pack && (
+            <SearchPage
+              pack={pack}
+              state={state}
+              errorMarkingEnabled={settings.errorMarkingEnabled}
+              examDate={settings.examDate}
+              onRate={handleRate}
+              onToggleCharacterError={handleToggleCharacterError}
+              onView={(workId, unitId) =>
+                navigate(
+                  unitId === null
+                    ? { kind: "walk", workId }
+                    : { kind: "walk", workId, locateUnitId: unitId },
+                )
+              }
+            />
+          )}
+          {pageRoute.kind === "walk" && pack && (
+            <SequentialWalk
+              key={pageRoute.workId}
+              pack={pack}
+              state={state}
+              workId={pageRoute.workId}
+              locateUnitId={pageRoute.locateUnitId}
+              errorMarkingEnabled={settings.errorMarkingEnabled}
+              examDate={settings.examDate}
+              onRate={handleRate}
+              onToggleCharacterError={handleToggleCharacterError}
+              onShowUnit={handleShowUnit}
+              onExit={() => navigate({ kind: "works" })}
+            />
+          )}
+          {pageRoute.kind === "typos" && pack && (
+            <CharacterErrorsPage pack={pack} state={state} />
+          )}
+          {pageRoute.kind === "settings" && (
+            <SettingsPanel settings={settings} onSave={handleSaveSettings} />
+          )}
+          {pageRoute.kind === "import" && (
+            <>
+              <ImportPanel
+                onImport={handleImport}
+                onCancel={pack ? () => navigate(START_ROUTE) : undefined}
+              />
+              {stateTransfer}
+            </>
+          )}
+          {!pack &&
+            (pageRoute.kind === "due" ||
+              pageRoute.kind === "works" ||
+              pageRoute.kind === "search" ||
+              pageRoute.kind === "walk" ||
+              pageRoute.kind === "typos") && <ImportPanel onImport={handleImport} />}
+        </main>
+      </div>
+    );
+  }
+
   return (
     <>
       <SceneLayer
         state={route.kind === "due" && reviewReveal ? "revealed" : routeScene(route)}
         revealKey={reviewReveal?.seq}
         revealAt={reviewReveal?.at}
-        contentRef={contentRef}
+        transition={transition}
       />
-      <div className="app-root scene-content" ref={contentRef}>
-        {route.kind === "start" ? (
-          pack && startData ? (
-            <StartPage pack={pack} data={startData} />
-          ) : (
-            <StartEmpty />
-          )
-        ) : (
-          <div className="app-shell">
-            <div className="page-bar">
-              {/* 逐篇推进从作品列表进来，返回也回作品列表；其余页面回起始页。单一一处返回。 */}
-              {route.kind === "walk" ? (
-                <a className="back-link" href="#/works">
-                  ← 作品列表
-                </a>
-              ) : (
-                <a className="back-link" href="#/">
-                  ← 起始页
-                </a>
-              )}
-            </div>
-            {/* 到期复习走深色场景样式；其余页面直接落在深色场景里 */}
-            <main className={route.kind === "due" ? "due-main" : "page-main"}>
-              {route.kind === "due" && pack && dueQueue && (
-                <>
-                  <DueReview
-                    pack={pack}
-                    state={state}
-                    settings={settings}
-                    queue={dueQueue}
-                    selectedUnits={dueScopeUnits}
-                    onSelectedUnitsChange={setDueScopeUnits}
-                    vocabKind={vocabKind}
-                    onVocabKindChange={setVocabKind}
-                    onRate={handleRate}
-                    onToggleCharacterError={handleToggleCharacterError}
-                    onReveal={handleReviewReveal}
-                  />
-                  {reviewLog}
-                </>
-              )}
-              {route.kind === "works" && pack && (
-                <WorksPage
-                  pack={pack}
-                  state={state}
-                  works={works}
-                  onOpenWork={(workId) => navigate({ kind: "walk", workId })}
-                />
-              )}
-              {route.kind === "search" && pack && (
-                <SearchPage
-                  pack={pack}
-                  state={state}
-                  errorMarkingEnabled={settings.errorMarkingEnabled}
-                  examDate={settings.examDate}
-                  onRate={handleRate}
-                  onToggleCharacterError={handleToggleCharacterError}
-                  onView={(workId, unitId) =>
-                    navigate(
-                      unitId === null
-                        ? { kind: "walk", workId }
-                        : { kind: "walk", workId, locateUnitId: unitId },
-                    )
-                  }
-                />
-              )}
-              {route.kind === "walk" && pack && (
-                <SequentialWalk
-                  key={route.workId}
-                  pack={pack}
-                  state={state}
-                  workId={route.workId}
-                  locateUnitId={route.locateUnitId}
-                  errorMarkingEnabled={settings.errorMarkingEnabled}
-                  examDate={settings.examDate}
-                  onRate={handleRate}
-                  onToggleCharacterError={handleToggleCharacterError}
-                  onShowUnit={handleShowUnit}
-                  onExit={() => navigate({ kind: "works" })}
-                />
-              )}
-              {route.kind === "typos" && pack && (
-                <CharacterErrorsPage pack={pack} state={state} />
-              )}
-              {route.kind === "settings" && (
-                <SettingsPanel settings={settings} onSave={handleSaveSettings} />
-              )}
-              {route.kind === "import" && (
-                <>
-                  <ImportPanel
-                    onImport={handleImport}
-                    onCancel={pack ? () => navigate(START_ROUTE) : undefined}
-                  />
-                  {stateTransfer}
-                </>
-              )}
-              {!pack &&
-                (route.kind === "due" ||
-                  route.kind === "works" ||
-                  route.kind === "search" ||
-                  route.kind === "walk" ||
-                  route.kind === "typos") && <ImportPanel onImport={handleImport} />}
-            </main>
-          </div>
-        )}
-      </div>
+      <PageTransitionStage
+        route={route}
+        routeKey={routeKey}
+        transition={transition}
+        renderPage={renderPage}
+      />
     </>
   );
 }
