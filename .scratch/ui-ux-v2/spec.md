@@ -163,7 +163,7 @@ walkPositions?: readonly {
 
 ## Further Notes
 
-- 原型：分支 `prototype/aurora-scene`（从 `main` 开，throwaway，不合并到 `main`）。原型的截图与测量脚本在仓库外的沙箱目录，不随仓库保留。
+- 原型：分支 `prototype/aurora-scene`（从 `main` 开，throwaway，不合并到 `main`）与原型的截图、测量脚本已在 2027-01-01 一并删除；原型是一次性产物，结论留在本 spec 与 ADR 里。
 - 决策记录已并入本 spec；另见 ADR 0010（位置随学习状态传递）、ADR 0011（全局 WebGL 场景）；`GLOSSARY.md` 的「推进位置」。
 - 风险：动态手感与帧率没在真机验证（原型环境无 GPU，软件渲染每帧 80–130 毫秒）；低端安卓需要降档策略（关辉光、降分辨率、静态帧）；three.js 体积需实测。
 - 原型自评待改：极光亮核过亮（近白）、桌面端星轨像划痕、起始页衬底在桌面上能看出矩形边界。

@@ -124,5 +124,5 @@ Status: done（工单 01–03 全部完成并合入 `v2`；2027-01-01 随线上�
 
 - 选定组合（B 淡化＋位移、500ms、动态模糊）的实测值：模糊峰值 5.21px（6px 上限的 87%），位移峰值约 28px，速度峰值出现在 19% 处。500ms 档离上限只差 0.8px，若学习者觉得太糊，调上限或增益即可。
 - 性能：两页全尺寸图层挂滤镜。原型在沙箱（软件渲染）实测手机尺寸开 / 关都约 60fps；1600×1000 下 B 多花约 11ms/帧。最多三页同时在场时更贵，只在连续快速切页时出现。真机还要叠加 WebGL 场景每帧开销，余量更小——这些数字只作量级参考。
-- 一手资料：原型分支 `prototype/page-transition`（提交 `4036644`，废弃代码，不合入），预览站 <https://study-review-transition-preview.space.mcode.cn>（`?demo=1&variant=B&ms=500&blur=1#/`）。原型里的 `PageTransitionStage`、`easing.ts`、`direction.ts` 可直接读作决策依据。
-- 实现完成后预览站与原型分支是否下线，由学习者决定。
+- 一手资料：原型分支 `prototype/page-transition`（提交 `4036644`）与预览站 <https://study-review-transition-preview.space.mcode.cn> 是一次性产物，已在 2027-01-01 落地后删除与下线；原型里的 `PageTransitionStage`、`easing.ts`、`direction.ts` 只作决策依据，决定本身写在本 spec 与 ADR-0013 里。
+- 原型与预览站的去留：2027-01-01 由学习者决定下线预览站并删除原型分支，均已执行。
