@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { createEmptyState, importContentPack, recordReview } from "@study-app/core";
+import { StartPage } from "../src/StartPage";
 import { DEFAULT_STUDY_SETTINGS } from "../src/settings";
 import { buildStartPageData } from "../src/startPage";
 
@@ -75,6 +78,49 @@ describe("起始页数据", () => {
       NOW,
     );
     expect(data.dueCount).toBe(1);
+  });
+
+  it("计划没有期限时只给剩余，不给每日配额", () => {
+    const data = buildStartPageData(pack, createEmptyState(), DEFAULT_STUDY_SETTINGS, NOW);
+    expect(data.plan).toMatchObject({ total: 3, remaining: 3, perDay: null, daysLeft: null });
+  });
+
+  it("设了期限后今日卡按剩余天数算每日配额", () => {
+    const data = buildStartPageData(
+      pack,
+      createEmptyState(),
+      {
+        ...DEFAULT_STUDY_SETTINGS,
+        plan: { ...DEFAULT_STUDY_SETTINGS.plan, deadline: "2026-12-29" },
+      },
+      NOW,
+    );
+    expect(data.plan.daysLeft).toBe(2);
+    expect(data.plan.perDay).toBe(2);
+  });
+
+  it("计划范围只到英语时，今日到期数与计划分母都只算英语", () => {
+    const data = buildStartPageData(
+      pack,
+      createEmptyState(),
+      {
+        ...DEFAULT_STUDY_SETTINGS,
+        plan: { units: ["yybx1/u1"], unitKinds: [], deadline: null },
+      },
+      NOW,
+    );
+    expect(data.dueCount).toBe(1);
+    expect(data.plan.total).toBe(1);
+  });
+
+  it("今日卡显示两个数字与计划入口，未设期限时写实情", () => {
+    const data = buildStartPageData(pack, createEmptyState(), DEFAULT_STUDY_SETTINGS, NOW);
+    const html = renderToStaticMarkup(createElement(StartPage, { pack, data }));
+    expect(html).toContain('href="#/due"');
+    expect(html).toContain('href="#/works"');
+    expect(html).toContain('href="#/plan"');
+    expect(html).toContain("未设期限");
+    expect(html).toContain("到期");
   });
 
   it("评分过的到期单元计入今日到期数", () => {

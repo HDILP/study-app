@@ -1404,6 +1404,68 @@ body {
   line-height: 1.55;
 }
 
+/* 今日卡：两个数字并排，卡角是计划入口。 */
+.door-today {
+  justify-content: center;
+  gap: 16px;
+}
+
+.today-plan {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  color: #dbe3ef;
+  font-size: 0.86rem;
+  text-decoration: none;
+  background: rgba(5, 8, 14, 0.74);
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+
+.today-plan:hover,
+.today-plan:focus-visible {
+  color: #eef2f8;
+  text-decoration: underline;
+}
+
+.today-stats {
+  display: flex;
+  align-items: flex-end;
+  gap: 32px;
+  flex-wrap: wrap;
+}
+
+.today-stat {
+  display: grid;
+  gap: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.today-stat:focus-visible {
+  outline: 2px solid #5fd9b0;
+  outline-offset: 6px;
+  border-radius: 14px;
+}
+
+.today-value {
+  font-family: var(--serif);
+  font-size: clamp(2.8rem, 11vw, 4.4rem);
+  line-height: 1;
+}
+
+.today-label {
+  color: #c6cfdd;
+  font-size: 0.9rem;
+  letter-spacing: 0.08em;
+}
+
+.today-detail {
+  margin: 0;
+  color: #d5dce8;
+  font-size: 0.92rem;
+}
+
 .start-secondary {
   display: flex;
   justify-content: center;

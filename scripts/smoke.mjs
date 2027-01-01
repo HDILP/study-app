@@ -125,7 +125,7 @@ const ROUTES = [
     hash: "#/",
     scene: "start",
     selector: ".start-page",
-    text: "到期复习",
+    text: "到期",
     doors: { selector: ".start-doors .door", count: 2 },
   },
   { name: "due", hash: "#/due", scene: "review", selector: ".due-page", text: "到期复习" },
