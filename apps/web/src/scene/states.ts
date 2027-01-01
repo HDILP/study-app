@@ -1,5 +1,5 @@
 /**
- * 场景状态机：每个页面对应一组场景参数，切页时对全部参数缓动补间。
+ * 场景状态机：每个页面对应一组场景参数，切换时对全部参数补间。
  * 这里只有纯数据与纯函数，不依赖 DOM / WebGL，便于单测。
  */
 
@@ -54,8 +54,11 @@ export const SCENE_STATE_NAMES: readonly SceneStateName[] = Object.keys(
   SCENE_STATES,
 ) as SceneStateName[];
 
-/** 切页补间时长（毫秒）。约一秒，够看出推移又不拖沓。 */
-export const SCENE_TWEEN_MS = 1100;
+/**
+ * 非页面过渡的状态切换（揭示答案）沿用的默认补间时长（毫秒）。
+ * 页面过渡的镜头补间由过渡时间线驱动，不再用这个时长。
+ */
+export const SCENE_DEFAULT_TWEEN_MS = 1100;
 
 export type ScrimTier = "light" | "medium" | "heavy";
 
@@ -84,9 +87,12 @@ function clamp01(k: number): number {
   return k < 0 ? 0 : k > 1 ? 1 : k;
 }
 
-/** 两个状态之间按进度 k（0..1，已夹紧）取补间值；不改动传入的状态。 */
+/**
+ * 两个状态之间按进度 k（0..1，越界与 NaN 夹到两端）线性取中间值；不改动传入的状态。
+ * 缓动由调用方的进度函数负责：页面过渡用共享的过渡曲线。
+ */
 export function blendSceneStates(from: SceneState, to: SceneState, k: number): SceneState {
-  const e = easeInOutCubic(clamp01(k));
+  const e = clamp01(k);
   const mix = (a: number, b: number) => a + (b - a) * e;
   return {
     aurora: mix(from.aurora, to.aurora),
@@ -101,39 +107,3 @@ export function blendSceneStates(from: SceneState, to: SceneState, k: number): S
   };
 }
 
-export interface ContentShift {
-  /** 内容层位移（像素），与镜头移动方向相反 */
-  readonly x: number;
-  readonly y: number;
-  readonly scale: number;
-  /** 模糊半径（像素） */
-  readonly blur: number;
-}
-
-const SHIFT_PEAK_PX = 44;
-const SHIFT_GAIN = 100;
-const SCALE_PEAK = 0.02;
-const BLUR_PEAK_PX = 8;
-
-const NO_SHIFT: ContentShift = { x: 0, y: 0, scale: 1, blur: 0 };
-
-/**
- * 内容层（DOM）随镜头位移与缩放：起止归零，中段最明显。
- * 镜头不动时（例如揭示答案）内容层不动，只让场景亮一下。
- */
-export function contentShift(from: SceneState, to: SceneState, k: number): ContentShift {
-  const p = clamp01(k);
-  if (p <= 0 || p >= 1) return NO_SHIFT;
-  const bump = Math.sin(Math.PI * easeInOutCubic(p));
-  const dx = to.cam[0] - from.cam[0];
-  const dy = to.cam[1] - from.cam[1];
-  const length = Math.hypot(dx, dy);
-  if (length < 1e-6) return NO_SHIFT;
-  const peak = Math.min(SHIFT_PEAK_PX, length * SHIFT_GAIN) * bump;
-  return {
-    x: (-dx / length) * peak,
-    y: (-dy / length) * peak,
-    scale: 1 + SCALE_PEAK * bump,
-    blur: BLUR_PEAK_PX * bump,
-  };
-}

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import type { TransitionTimeline } from "../transition/timeline";
 import { createScene, type SceneController, type SceneFrame, type SceneQuality } from "./createScene";
-import { SCENE_STATES, scrimTier, type ContentShift, type SceneStateName } from "./states";
+import { SCENE_STATES, scrimTier, type SceneStateName } from "./states";
 
 export interface SceneLayerProps {
   /** 当前页面对应的场景状态 */
@@ -9,30 +10,24 @@ export interface SceneLayerProps {
   readonly revealKey?: string | number;
   /** 揭示亮光的位置，视口归一化坐标，y 向下 */
   readonly revealAt?: { readonly x: number; readonly y: number };
-  /** 跟随镜头位移与缩放的内容层 */
-  readonly contentRef?: RefObject<HTMLElement | null>;
+  /** 本次路由变化的过渡时间线；页面过渡的镜头补间与页面图层共用它 */
+  readonly transition?: TransitionTimeline | null;
   /** 强制退化为 CSS 渐变（验证用） */
   readonly forceFallback?: boolean;
   /** 固定画质档位；默认按帧间隔自动降档 */
   readonly quality?: SceneQuality | "auto";
 }
 
-const NO_SHIFT: ContentShift = { x: 0, y: 0, scale: 1, blur: 0 };
-
-function isMoving(shift: ContentShift): boolean {
-  return shift.x !== 0 || shift.y !== 0 || shift.scale !== 1 || shift.blur !== 0;
-}
-
 /**
  * 全局场景层：一块画布贯穿所有页面。
- * 画布与遮罩固定铺满视口，内容层是普通 DOM，通过 CSS 变量随镜头位移与缩放。
+ * 画布与遮罩固定铺满视口；内容层是普通 DOM，位移与模糊由页面过渡负责。
  * 没有 WebGL 时退化为 CSS 静态渐变；减少动态效果时画面静止、切换瞬时；页面隐藏时暂停。
  */
 export function SceneLayer({
   state,
   revealKey,
   revealAt,
-  contentRef,
+  transition = null,
   forceFallback = false,
   quality = "auto",
 }: SceneLayerProps) {
@@ -41,6 +36,7 @@ export function SceneLayer({
   const controllerRef = useRef<SceneController | null>(null);
   const stateRef = useRef(state);
   const revealKeyRef = useRef(revealKey);
+  const consumedTransitionRef = useRef<number | null>(null);
   const [fallback, setFallback] = useState(forceFallback);
   const [tier, setTier] = useState<SceneQuality | "css">(forceFallback ? "css" : "full");
 
@@ -59,31 +55,13 @@ export function SceneLayer({
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     root.dataset.reducedMotion = motionQuery.matches ? "true" : "false";
 
-    let lastShift = "";
     let lastScrim = "";
-    let wasMoving = false;
     const onFrame = (frame: SceneFrame) => {
       const scrim = frame.state.scrim.toFixed(3);
       if (scrim !== lastScrim) {
         lastScrim = scrim;
         root.style.setProperty("--scene-scrim", scrim);
       }
-      const content = contentRef?.current;
-      if (!content) return;
-      const moving = isMoving(frame.shift);
-      if (!moving && !wasMoving) return;
-      wasMoving = moving;
-      const key = moving
-        ? `${frame.shift.x.toFixed(2)},${frame.shift.y.toFixed(2)},${frame.shift.scale.toFixed(4)},${frame.shift.blur.toFixed(2)}`
-        : "";
-      if (key === lastShift) return;
-      lastShift = key;
-      const shift = moving ? frame.shift : NO_SHIFT;
-      content.style.setProperty("--scene-shift-x", `${shift.x.toFixed(2)}px`);
-      content.style.setProperty("--scene-shift-y", `${shift.y.toFixed(2)}px`);
-      content.style.setProperty("--scene-shift-scale", shift.scale.toFixed(4));
-      content.style.setProperty("--scene-shift-blur", `${shift.blur.toFixed(2)}px`);
-      content.dataset.sceneMoving = moving ? "true" : "false";
     };
 
     const controller = createScene(canvas, {
@@ -137,11 +115,17 @@ export function SceneLayer({
       controller.dispose();
       controllerRef.current = null;
     };
-  }, [forceFallback, quality, contentRef]);
+  }, [forceFallback, quality]);
 
-  useEffect(() => {
-    controllerRef.current?.setState(state);
-  }, [state]);
+  // 状态切换与页面换层必须在同一次提交里起跑：放在 layout effect 里，
+  // 不然镜头比页面晚一拍。页面过渡带时间线时用共享的起点、时长与进度函数。
+  useLayoutEffect(() => {
+    const controller = controllerRef.current;
+    if (!controller) return;
+    const isPageTransition = transition !== null && transition.id !== consumedTransitionRef.current;
+    if (isPageTransition) consumedTransitionRef.current = transition.id;
+    controller.setState(state, isPageTransition && transition ? { tween: transition } : {});
+  }, [state, transition]);
 
   useEffect(() => {
     if (revealKey === undefined || revealKey === revealKeyRef.current) return;

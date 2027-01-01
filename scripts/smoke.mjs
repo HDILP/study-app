@@ -184,6 +184,362 @@ async function checkPage(page, route, noWebGL) {
   }
 }
 
+// ---- 页面过渡 ----
+// 像素级对比在这个沙箱里不可靠（同一冻结状态两次截图也能差一半像素），
+// 所以这里只断言计算样式与动画列表；时间用注入的时钟手动推进，不依赖真实帧率。
+
+function seedStorage({ pack, state }) {
+  if (location.protocol !== "http:" && location.protocol !== "https:") return;
+  try {
+    localStorage.setItem("study-app.pack", JSON.stringify(pack));
+    localStorage.setItem("study-app.state", JSON.stringify(state));
+  } catch {
+    // 忽略存储不可用；后续断言会暴露页面未渲染
+  }
+}
+
+function blockWebGL() {
+  const original = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+    if (typeof type === "string" && type.toLowerCase().includes("webgl")) return null;
+    return original.call(this, type, ...args);
+  };
+}
+
+/** 手动推进的时钟：requestAnimationFrame 只排队不自动触发，performance.now 跟着 __advanceFrames 走。 */
+function fakeClock() {
+  let now = 1000;
+  let nextId = 1;
+  const queue = new Map();
+  window.requestAnimationFrame = (callback) => {
+    const id = nextId;
+    nextId += 1;
+    queue.set(id, callback);
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => {
+    queue.delete(id);
+  };
+  performance.now = () => now;
+  window.__advanceFrames = (ms) => {
+    now += ms;
+    const callbacks = [...queue.values()];
+    queue.clear();
+    for (const callback of callbacks) callback(now);
+  };
+}
+
+/** 读一遍舞台：各层的计算样式、滤镜挂在谁身上、动画列表、滚动位置。 */
+function readStage() {
+  const pageOf = (el) =>
+    el.querySelector(".start-page")
+      ? "start"
+      : el.querySelector(".works-page")
+        ? "works"
+        : el.querySelector(".due-page")
+          ? "due"
+          : el.querySelector(".typos-page")
+            ? "typos"
+            : el.querySelector(".search-page")
+              ? "search"
+              : "other";
+  const layers = [...document.querySelectorAll(".page-layer")].map((el) => {
+    const style = getComputedStyle(el);
+    const shifted = /translate3d\(([-\d.]+)px, ([-\d.]+)px/.exec(el.style.transform);
+    return {
+      role: el.classList.contains("page-layer-leaving")
+        ? "leaving"
+        : el.classList.contains("page-layer-fading")
+          ? "fading"
+          : "entering",
+      page: pageOf(el),
+      x: shifted ? Number(shifted[1]) : 0,
+      y: shifted ? Number(shifted[2]) : 0,
+      hasTransform: el.style.transform !== "",
+      computedTransform: style.transform,
+      opacity: el.style.opacity === "" ? 1 : Number(el.style.opacity),
+      filter: style.filter,
+      willChange: el.style.willChange,
+      inert: el.inert === true,
+      pointerEvents: style.pointerEvents,
+      position: style.position,
+      overflow: style.overflow,
+      static: el.classList.contains("page-layer-static"),
+    };
+  });
+  const filtered = [...document.querySelectorAll("*")]
+    .filter((el) => getComputedStyle(el).filter.includes("url("))
+    .map((el) => el.getAttribute("class") ?? "");
+  const blurs = ["page-transition-blur-leaving", "page-transition-blur-entering"].map((id) => {
+    const [sx, sy] = (document.querySelector(`#${id} feGaussianBlur`)?.getAttribute("stdDeviation") ?? "")
+      .split(" ")
+      .map(Number);
+    return { sx: sx || 0, sy: sy || 0 };
+  });
+  const frozen = [...document.querySelectorAll(".page-layer-leaving .page-layer-scroll")].map((el) => {
+    const shifted = /translateY\(([-\d.]+)px\)/.exec(el.style.transform);
+    return shifted ? Number(shifted[1]) : 0;
+  });
+  const stage = document.querySelector(".page-stage");
+  const entering = document.querySelector(".page-layer-entering");
+  const leaving = document.querySelector(".page-layer-leaving");
+  const hit = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
+  return {
+    layers,
+    filtered,
+    blurs,
+    frozen,
+    scrollY: window.scrollY,
+    animations: document.getAnimations().map((animation) => animation.animationName).filter(Boolean),
+    legacyContent: document.querySelectorAll(".scene-content").length,
+    stageTransform: stage ? getComputedStyle(stage).transform : null,
+    stageFilter: stage ? getComputedStyle(stage).filter : null,
+    hitInEntering: entering ? entering.contains(hit) : null,
+    hitInLeaving: leaving ? leaving.contains(hit) : null,
+  };
+}
+
+const POLL = { polling: 20, timeout: 10000 };
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+async function openStage(page, hash, selector) {
+  await page.goto(baseUrl + hash, { waitUntil: "load" });
+  await page.waitForFunction(
+    (sel) => document.querySelector(`.page-layer-entering ${sel}`) !== null,
+    selector,
+    POLL,
+  );
+}
+
+/** 改 hash 切页，等新页挂上舞台（手动时钟下不会有帧自己跑）。 */
+async function navigateTo(page, hash, selector) {
+  await page.evaluate((next) => {
+    window.location.hash = next;
+  }, hash);
+  await page.waitForFunction(
+    (sel) => document.querySelector(`.page-layer-entering ${sel}`) !== null,
+    selector,
+    POLL,
+  );
+}
+
+function advance(page, ms) {
+  return page.evaluate((delta) => window.__advanceFrames(delta), ms);
+}
+
+function waitForLayerCount(page, count) {
+  return page.waitForFunction(
+    (n) => document.querySelectorAll(".page-layer").length === n,
+    count,
+    POLL,
+  );
+}
+
+function assertSettled(stage, pageName) {
+  const settled = stage.layers[0];
+  assert(stage.layers.length === 1, `过渡结束后应只剩一页，实际 ${stage.layers.length} 页`);
+  assert(settled.page === pageName && settled.role === "entering", `结束后剩下的应是新页 ${pageName}`);
+  assert(
+    !settled.hasTransform && settled.computedTransform === "none" && settled.opacity === 1,
+    "结束后不应残留位移或透明度",
+  );
+  assert(settled.filter === "none" && settled.willChange === "", "结束后应摘掉滤镜与 will-change");
+  assert(settled.static, "停掉挂载动画的标记只加不删");
+  assert(stage.filtered.length === 0, `结束后不应有任何滤镜，实际 ${stage.filtered.join(" / ")}`);
+  assert(!stage.animations.includes("rise"), `不应有页面自带的 rise 动画，实际 ${stage.animations.join(" / ")}`);
+}
+
+/** 切页过渡：两页同时在场、位移与动态模糊、打断、最多三页。withScene 时还断言镜头走同一条时间线。 */
+async function checkTransition(page, withScene) {
+  await openStage(page, "#/", ".start-page");
+  let stage = await page.evaluate(readStage);
+  assert(stage.layers.length === 1, "直接打开页面时不应有退场页");
+  assert(stage.filtered.length === 0, "直接打开页面时不应有滤镜");
+
+  await navigateTo(page, "#/works", ".works-page");
+  stage = await page.evaluate(readStage);
+  assert(stage.layers.length === 2, `切页时两页应同时在场，实际 ${stage.layers.length} 页`);
+  const [leaving, entering] = stage.layers;
+  assert(leaving.role === "leaving" && leaving.page === "start", "退场层应是刚离开的起始页");
+  assert(entering.role === "entering" && entering.page === "works", "进场层应是新页");
+  // 起点：进场页在反方向 28px 处、透明度 0；两端速度为 0，还没有滤镜
+  assert(
+    Math.abs(Math.hypot(entering.x, entering.y) - 28) < 0.05,
+    `进场页起点应距原位 28px，实际 ${Math.hypot(entering.x, entering.y)}`,
+  );
+  assert(entering.opacity === 0 && leaving.opacity === 1, "起点时新页透明、旧页不透明");
+  assert(leaving.x === 0 && leaving.y === 0, "退场页起点应在原位");
+  assert(stage.filtered.length === 0, "过渡起点速度为 0，不应挂滤镜");
+  // 退场层不可交互、进场层可交互
+  assert(leaving.inert && leaving.pointerEvents === "none", "退场层应不可交互");
+  assert(!entering.inert && entering.pointerEvents !== "none", "进场层应可交互");
+  assert(stage.hitInEntering && !stage.hitInLeaving, "视口中心应命中进场层而不是退场层");
+  assert(leaving.position === "fixed" && entering.position !== "fixed", "退场层应固定在视口上");
+  assert(!stage.animations.includes("rise"), `过渡期间不应有页面自带的 rise 动画，实际 ${stage.animations.join(" / ")}`);
+  assert(
+    stage.legacyContent === 0 && stage.stageTransform === "none" && stage.stageFilter === "none",
+    "内容层不应再随镜头位移或模糊",
+  );
+
+  // 推进到速度最快的一帧（约 19% 处）：两页交叉淡化，方向性模糊只挂在过渡层上
+  await advance(page, 97);
+  stage = await page.evaluate(readStage);
+  const [leavingMid, enteringMid] = stage.layers;
+  assert(leavingMid.opacity < 1 && enteringMid.opacity > 0, "两页应交叉淡化");
+  assert(leavingMid.filter.includes("page-transition-blur-leaving"), "退场层应挂模糊滤镜");
+  assert(enteringMid.filter.includes("page-transition-blur-entering"), "进场层应挂模糊滤镜");
+  assert(
+    stage.filtered.length === 2 && stage.filtered.every((name) => name.includes("page-layer")),
+    `滤镜只应挂在过渡层上，实际 ${stage.filtered.join(" / ")}`,
+  );
+  if (withScene) {
+    // 镜头与页面共用起点、时长与进度函数：起始页遮罩 0.06 → 作品 0.3，
+    // 时间分数 0.194 处进度约 0.30，遮罩应是 0.132
+    const scrim = await page.evaluate(() =>
+      Number(getComputedStyle(document.querySelector(".scene-root")).getPropertyValue("--scene-scrim")),
+    );
+    assert(Math.abs(scrim - 0.132) < 0.005, `场景镜头应走同一条时间线，遮罩应为 0.132，实际 ${scrim}`);
+  }
+  const sigma = Math.hypot(stage.blurs[0].sx, stage.blurs[0].sy);
+  assert(Math.abs(sigma - 5.22) < 0.1, `峰值模糊半径应约 5.22px，实际 ${sigma}`);
+  assert(stage.blurs[0].sx > stage.blurs[0].sy, "模糊应沿位移主方向");
+  assert(
+    leavingMid.willChange === "transform, opacity, filter" &&
+      enteringMid.willChange === "transform, opacity, filter",
+    "过渡层应隔离成合成层",
+  );
+
+  // 位移单向变化，不回弹
+  let leaveShift = Math.hypot(leavingMid.x, leavingMid.y);
+  let enterShift = Math.hypot(enteringMid.x, enteringMid.y);
+  for (let step = 0; step < 8; step += 1) {
+    await advance(page, 50);
+    stage = await page.evaluate(readStage);
+    assert(stage.layers.length === 2, "过渡结束前两页都应在场");
+    const nextLeave = Math.hypot(stage.layers[0].x, stage.layers[0].y);
+    const nextEnter = Math.hypot(stage.layers[1].x, stage.layers[1].y);
+    assert(nextLeave >= leaveShift - 0.01, `旧页位移不应回弹：${leaveShift} → ${nextLeave}`);
+    assert(nextEnter <= enterShift + 0.01, `新页位移不应回弹：${enterShift} → ${nextEnter}`);
+    leaveShift = nextLeave;
+    enterShift = nextEnter;
+  }
+
+  // 结束：两页各归其位，摘掉滤镜与 will-change
+  await advance(page, 50);
+  await waitForLayerCount(page, 1);
+  assertSettled(await page.evaluate(readStage), "works");
+
+  // 打断：过渡中途再切页，从当前状态接着走，更早的退场页快速淡出
+  await navigateTo(page, "#/due", ".due-page");
+  await advance(page, 100);
+  const before = await page.evaluate(readStage);
+  const dueMid = before.layers[1];
+  assert(dueMid.opacity > 0 && dueMid.opacity < 1, "打断前新页应处在半途");
+  await navigateTo(page, "#/typos", ".typos-page");
+  stage = await page.evaluate(readStage);
+  assert(
+    stage.layers.map((layer) => layer.role).join() === "fading,leaving,entering",
+    `打断后应是 退场中 + 被打断 + 新页，实际 ${stage.layers.map((layer) => layer.role).join()}`,
+  );
+  assert(
+    stage.layers.map((layer) => layer.page).join() === "works,due,typos",
+    `打断后在场页面应为 works,due,typos，实际 ${stage.layers.map((layer) => layer.page).join()}`,
+  );
+  const resumed = stage.layers[1];
+  assert(
+    Math.abs(resumed.opacity - dueMid.opacity) < 0.001 &&
+      Math.abs(resumed.x - dueMid.x) < 0.01 &&
+      Math.abs(resumed.y - dueMid.y) < 0.01,
+    `被打断的页应从当前状态接着走：${dueMid.opacity}/${dueMid.x} → ${resumed.opacity}/${resumed.x}`,
+  );
+  assert(stage.layers[0].filter === "none", "快速淡出的页不应挂模糊");
+
+  // 再切一次（这次让被打断的页先画出一帧）：更早的退场页让位，仍然最多三页
+  await advance(page, 60);
+  await navigateTo(page, "#/search", ".search-page");
+  stage = await page.evaluate(readStage);
+  assert(stage.layers.length === 3, `最多三页同时在场，实际 ${stage.layers.length} 页`);
+  assert(
+    stage.layers.map((layer) => layer.page).join() === "due,typos,search",
+    `连续快速切页时更早的退场页应让位，实际 ${stage.layers.map((layer) => layer.page).join()}`,
+  );
+
+  // 更早的退场页快速淡出，其余两页还在过渡
+  await advance(page, 160);
+  stage = await page.evaluate(readStage);
+  assert(stage.layers[0].opacity === 0, `更早的退场页应已淡出，实际不透明度 ${stage.layers[0].opacity}`);
+  assert(
+    stage.layers[1].opacity > 0 && stage.layers[1].opacity < 1,
+    `被打断的页应仍在退场，实际不透明度 ${stage.layers[1].opacity}`,
+  );
+  assert(
+    stage.layers[2].opacity > 0 && stage.layers[2].opacity < 1,
+    `新页应仍在淡入，实际不透明度 ${stage.layers[2].opacity}`,
+  );
+
+  await advance(page, 400);
+  await waitForLayerCount(page, 1);
+  assertSettled(await page.evaluate(readStage), "search");
+}
+
+/** 旧页冻结在原滚动位置退场，新页从顶部开始。 */
+async function checkScrollFreeze(page) {
+  await openStage(page, "#/due", ".due-page");
+  await page.setViewportSize({ width: 390, height: 320 });
+  const scrolled = await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    return window.scrollY;
+  });
+  assert(scrolled > 0, `到期复习页在小视口下应可滚动，实际 scrollY=${scrolled}`);
+  await navigateTo(page, "#/works", ".works-page");
+  const stage = await page.evaluate(readStage);
+  assert(stage.scrollY === 0, `新页应从顶部开始，实际 scrollY=${stage.scrollY}`);
+  assert(
+    stage.frozen.length === 1 && Math.abs(stage.frozen[0] + scrolled) < 1,
+    `旧页应冻结在原来的滚动位置（${scrolled}px），实际 ${stage.frozen.join(" / ")}`,
+  );
+  assert(stage.layers[0].overflow === "hidden", "退场层应裁到视口大小");
+  await advance(page, 500);
+  await waitForLayerCount(page, 1);
+  assertSettled(await page.evaluate(readStage), "works");
+}
+
+/** 减少动态效果：瞬时切换，不加位移与模糊。 */
+async function checkReducedMotion(page) {
+  await openStage(page, "#/", ".start-page");
+  await navigateTo(page, "#/works", ".works-page");
+  let stage = await page.evaluate(readStage);
+  assert(stage.layers.length === 1 && stage.layers[0].page === "works", "减少动态效果下应瞬时切换，只有一页");
+  assert(
+    !stage.layers[0].hasTransform && stage.layers[0].filter === "none" && stage.filtered.length === 0,
+    "减少动态效果下不加位移与模糊",
+  );
+  await advance(page, 250);
+  stage = await page.evaluate(readStage);
+  assert(stage.layers.length === 1 && !stage.layers[0].hasTransform, "减少动态效果下推进时间也不应出现过渡");
+}
+
+async function openPage(browser, { noWebGL = false, reducedMotion = false, manualClock = false } = {}) {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 1,
+    reducedMotion: reducedMotion ? "reduce" : "no-preference",
+  });
+  await context.addInitScript(seedStorage, { pack: PACK, state: STATE });
+  if (noWebGL) await context.addInitScript(blockWebGL);
+  if (manualClock) await context.addInitScript(fakeClock);
+  const page = await context.newPage();
+  const consoleErrors = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
+  page.on("pageerror", (error) => consoleErrors.push(`pageerror: ${error.message}`));
+  return { context, page, consoleErrors };
+}
+
 let baseUrl = "";
 let server;
 let browser;
@@ -198,39 +554,7 @@ try {
   browser = await chromium.launch({ args: ["--no-sandbox", "--disable-dev-shm-usage"] });
 
   for (const noWebGL of [false, true]) {
-    const context = await browser.newContext({
-      viewport: { width: 390, height: 844 },
-      deviceScaleFactor: 1,
-    });
-    await context.addInitScript(
-      ({ pack, state }) => {
-        if (location.protocol !== "http:" && location.protocol !== "https:") return;
-        try {
-          localStorage.setItem("study-app.pack", JSON.stringify(pack));
-          localStorage.setItem("study-app.state", JSON.stringify(state));
-        } catch {
-          // 忽略存储不可用；后续断言会暴露页面未渲染
-        }
-      },
-      { pack: PACK, state: STATE },
-    );
-    if (noWebGL) {
-      await context.addInitScript(() => {
-        const original = HTMLCanvasElement.prototype.getContext;
-        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
-          if (typeof type === "string" && type.toLowerCase().includes("webgl")) return null;
-          return original.call(this, type, ...args);
-        };
-      });
-    }
-
-    const page = await context.newPage();
-    const consoleErrors = [];
-    page.on("console", (message) => {
-      if (message.type() === "error") consoleErrors.push(message.text());
-    });
-    page.on("pageerror", (error) => consoleErrors.push(`pageerror: ${error.message}`));
-
+    const { context, page, consoleErrors } = await openPage(browser, { noWebGL });
     const mode = noWebGL ? "no-webgl" : "webgl";
     for (const route of ROUTES) {
       const before = consoleErrors.length;
@@ -243,6 +567,47 @@ try {
         console.log(`ok  【${mode}】 ${route.name.padEnd(8)} ${route.hash}`);
       } catch (error) {
         failures.push(`【${mode}】 ${route.name}: ${describeError(error)}`);
+      }
+    }
+
+    await context.close();
+  }
+
+  // 页面过渡：时间手动推进，只断言计算样式与动画列表
+  const transitions = [
+    {
+      mode: "webgl",
+      noWebGL: false,
+      checks: [
+        { name: "切页过渡", run: (page) => checkTransition(page, true) },
+        { name: "滚动冻结", run: checkScrollFreeze },
+      ],
+    },
+    { mode: "no-webgl", noWebGL: true, checks: [{ name: "切页过渡", run: (page) => checkTransition(page, false) }] },
+    {
+      mode: "reduced-motion",
+      noWebGL: false,
+      reducedMotion: true,
+      checks: [{ name: "减少动态效果", run: checkReducedMotion }],
+    },
+  ];
+  for (const transition of transitions) {
+    const { context, page, consoleErrors } = await openPage(browser, {
+      noWebGL: transition.noWebGL,
+      reducedMotion: transition.reducedMotion === true,
+      manualClock: true,
+    });
+    for (const check of transition.checks) {
+      const before = consoleErrors.length;
+      try {
+        await check.run(page);
+        const fresh = consoleErrors.slice(before);
+        if (fresh.length > 0) {
+          throw new Error(`控制台报错：${fresh.join(" | ")}`);
+        }
+        console.log(`ok  【${transition.mode}】 ${check.name}`);
+      } catch (error) {
+        failures.push(`【${transition.mode}】 ${check.name}: ${describeError(error)}`);
       }
     }
 
@@ -261,4 +626,4 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log(`\n冒烟通过：${ROUTES.length} 条路由 × 2 种模式，控制台无错。`);
+console.log(`\n冒烟通过：${ROUTES.length} 条路由 × 2 种模式，页面过渡 4 项检查，控制台无错。`);

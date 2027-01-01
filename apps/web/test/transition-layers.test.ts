@@ -1,0 +1,209 @@
+import { describe, expect, it } from "vitest";
+import { SCENE_STATES } from "../src/scene/states";
+import { routeScene, type Route } from "../src/route";
+import {
+  isLayerDone,
+  layerFrame,
+  planLayers,
+  type LayerMotion,
+  type LayerSnapshot,
+} from "../src/transition/layers";
+
+const START: Route = { kind: "start" };
+const WORKS: Route = { kind: "works" };
+const DUE: Route = { kind: "due" };
+const TYPOS: Route = { kind: "typos" };
+const SEARCH: Route = { kind: "search" };
+const SETTINGS: Route = { kind: "settings" };
+const IMPORT: Route = { kind: "import" };
+
+const REST = { x: 0, y: 0, opacity: 1 };
+/** 过渡时长（规格：500ms）与固定位移（规格：28px）。 */
+const MS = 500;
+const SHIFT = 28;
+
+function resting(key: string, route: Route, id = 1): LayerSnapshot {
+  return { id, key, route, visual: REST };
+}
+
+function plan(from: readonly LayerSnapshot[], key: string, route: Route, reducedMotion = false) {
+  return planLayers(from, { key, route }, { reducedMotion });
+}
+
+/** 把一组图层在「过渡开始后 elapsed 毫秒」时的画面状态做成快照，供下一次切页使用。 */
+function freeze(layers: readonly LayerMotion[], elapsed: number): LayerSnapshot[] {
+  return layers.map((layer) => ({
+    id: layer.id,
+    key: layer.key,
+    route: layer.route,
+    visual: layerFrame(layer, elapsed).visual,
+  }));
+}
+
+function shift(visual: { x: number; y: number }): number {
+  return Math.hypot(visual.x, visual.y);
+}
+
+describe("层状态机：切页", () => {
+  it("首屏、同一路由、减少动态效果都不过渡，只留一页在原位", () => {
+    for (const result of [
+      plan([], "#/", START),
+      plan([resting("#/", START)], "#/", START),
+      plan([resting("#/", START)], "#/works", WORKS, true),
+    ]) {
+      expect(result.animated).toBe(false);
+      expect(result.layers).toHaveLength(1);
+      expect(result.layers[0]?.role).toBe("entering");
+      expect(layerFrame(result.layers[0]!, 0).visual).toEqual(REST);
+      expect(layerFrame(result.layers[0]!, 123).visual).toEqual(REST);
+    }
+  });
+
+  it("两页同时在场：旧页沿方向滑出 28px 并淡出，新页从反方向 28px 处滑入并淡入", () => {
+    const { layers, animated } = plan([resting("#/", START)], "#/works", WORKS);
+    expect(animated).toBe(true);
+    expect(layers.map((layer) => layer.role)).toEqual(["leaving", "entering"]);
+    const [leaving, entering] = layers;
+    expect(leaving?.key).toBe("#/");
+    expect(entering?.key).toBe("#/works");
+    expect(leaving?.from).toEqual(REST);
+    expect(shift(leaving!.to)).toBeCloseTo(SHIFT, 10);
+    expect(leaving?.to.opacity).toBe(0);
+    expect(shift(entering!.from)).toBeCloseTo(SHIFT, 10);
+    expect(entering?.from.opacity).toBe(0);
+    expect(entering?.to).toEqual(REST);
+    expect(leaving?.to.x).toBeCloseTo(-entering!.from.x, 10);
+    expect(leaving?.to.y).toBeCloseTo(-entering!.from.y, 10);
+
+    // 位移方向与镜头行进方向相反
+    const a = SCENE_STATES[routeScene(START)].cam;
+    const b = SCENE_STATES[routeScene(WORKS)].cam;
+    expect(leaving!.to.x * (b[0] - a[0]) + leaving!.to.y * (b[1] - a[1])).toBeLessThan(0);
+  });
+
+  it("镜头不动的路由对（设置 ↔ 导入导出）只交叉淡化，不位移", () => {
+    const { layers } = plan([resting("#/settings", SETTINGS)], "#/import", IMPORT);
+    const [leaving, entering] = layers;
+    expect(leaving?.to).toEqual({ x: 0, y: 0, opacity: 0 });
+    expect(entering?.from).toEqual({ x: 0, y: 0, opacity: 0 });
+    const mid = layerFrame(leaving!, 250).visual;
+    expect(mid.x).toBe(0);
+    expect(mid.y).toBe(0);
+    // 时间过半时进度已是 0.8679：旧页只剩 13% 不透明度
+    expect(mid.opacity).toBeCloseTo(1 - 0.8679, 4);
+  });
+
+  it("位移与透明度单向变化，不回弹；结束后两页各归其位", () => {
+    const { layers } = plan([resting("#/", START)], "#/works", WORKS);
+    const [leaving, entering] = layers;
+    let leaveShift = 0;
+    let enterShift = SHIFT;
+    let leaveOpacity = 1;
+    let enterOpacity = 0;
+    for (let elapsed = 0; elapsed <= MS; elapsed += 5) {
+      const old = layerFrame(leaving!, elapsed).visual;
+      const next = layerFrame(entering!, elapsed).visual;
+      expect(shift(old)).toBeGreaterThanOrEqual(leaveShift - 1e-9);
+      expect(shift(next)).toBeLessThanOrEqual(enterShift + 1e-9);
+      expect(old.opacity).toBeLessThanOrEqual(leaveOpacity + 1e-9);
+      expect(next.opacity).toBeGreaterThanOrEqual(enterOpacity - 1e-9);
+      // 始终朝同一个方向走
+      expect(old.x * leaving!.to.x + old.y * leaving!.to.y).toBeGreaterThanOrEqual(-1e-9);
+      expect(next.x * entering!.from.x + next.y * entering!.from.y).toBeGreaterThanOrEqual(-1e-9);
+      leaveShift = shift(old);
+      enterShift = shift(next);
+      leaveOpacity = old.opacity;
+      enterOpacity = next.opacity;
+    }
+    expect(layerFrame(entering!, MS).visual).toEqual(REST);
+    expect(layerFrame(leaving!, MS).visual).toEqual(leaving!.to);
+    expect(isLayerDone(entering!, MS)).toBe(true);
+    expect(isLayerDone(leaving!, MS)).toBe(true);
+    expect(isLayerDone(leaving!, MS - 1)).toBe(false);
+    // 结束后再过多久都不变
+    expect(layerFrame(entering!, MS * 3).visual).toEqual(REST);
+  });
+
+  it("速度是位移对时间的解析导数：两端为 0，峰值约 0.229px/ms，方向沿位移", () => {
+    const { layers } = plan([resting("#/", START)], "#/works", WORKS);
+    const leaving = layers[0]!;
+    expect(layerFrame(leaving, 0).velocity).toEqual({ x: 0, y: 0 });
+    expect(layerFrame(leaving, MS).velocity).toEqual({ x: 0, y: 0 });
+    // 28px × 峰值速度 4.091 ÷ 500ms
+    const peak = layerFrame(leaving, 0.194 * MS).velocity;
+    expect(Math.hypot(peak.x, peak.y)).toBeCloseTo((SHIFT * 4.091) / MS, 4);
+    expect(peak.x * leaving.to.x + peak.y * leaving.to.y).toBeGreaterThan(0);
+    // 解析导数与差分商一致：速度是位移对时间的导数，不是帧间差
+    const h = 0.01;
+    const earlier = layerFrame(leaving, 97 - h).visual;
+    const later = layerFrame(leaving, 97 + h).visual;
+    expect((later.x - earlier.x) / (2 * h)).toBeCloseTo(peak.x, 2);
+    expect((later.y - earlier.y) / (2 * h)).toBeCloseTo(peak.y, 2);
+  });
+});
+
+describe("层状态机：打断", () => {
+  it("过渡中途再切页：从当前状态接着走，不从零重播", () => {
+    const first = plan([resting("#/", START)], "#/works", WORKS);
+    const interrupted = freeze(first.layers, 200);
+    const second = plan(interrupted, "#/due", DUE);
+    expect(second.animated).toBe(true);
+    expect(second.layers.map((layer) => layer.role)).toEqual(["fading", "leaving", "entering"]);
+
+    const [fading, leaving, entering] = second.layers;
+    // 刚离开的页：起点就是它此刻在画面上的样子
+    expect(leaving?.key).toBe("#/works");
+    expect(leaving?.from).toEqual(interrupted[1]?.visual);
+    expect(layerFrame(leaving!, 0).visual).toEqual(interrupted[1]?.visual);
+    // 此刻的透明度不是 1：确实是从半途接着走
+    expect(leaving!.from.opacity).toBeGreaterThan(0);
+    expect(leaving!.from.opacity).toBeLessThan(1);
+    // 更早的退场页也停在它此刻的样子
+    expect(fading?.from).toEqual(interrupted[0]?.visual);
+    // 新页照常从反方向 28px 处滑入
+    expect(shift(entering!.from)).toBeCloseTo(SHIFT, 10);
+    expect(entering?.from.opacity).toBe(0);
+    expect(entering?.to).toEqual(REST);
+  });
+
+  it("更早的退场页快速淡出：位置不动、透明度归零，比整段过渡快得多", () => {
+    const first = plan([resting("#/", START)], "#/works", WORKS);
+    const interrupted = freeze(first.layers, 200);
+    const second = plan(interrupted, "#/due", DUE);
+    const fading = second.layers[0]!;
+    expect(fading.role).toBe("fading");
+    expect(fading.durationMs).toBeLessThan(MS / 2);
+    expect(fading.to).toEqual({ x: fading.from.x, y: fading.from.y, opacity: 0 });
+    expect(isLayerDone(fading, fading.durationMs)).toBe(true);
+    expect(layerFrame(fading, fading.durationMs).visual.opacity).toBe(0);
+    // 整段过渡还没走完，它已经淡完
+    expect(isLayerDone(fading, MS)).toBe(true);
+  });
+
+  it("最多三页同时在场：连续快速切页时更早的退场页让位，图层 id 不重复", () => {
+    const first = plan([resting("#/", START)], "#/works", WORKS);
+    expect(first.layers.map((layer) => layer.id)).toEqual([1, 2]);
+
+    const second = plan(freeze(first.layers, 150), "#/due", DUE);
+    expect(second.layers.map((layer) => layer.id)).toEqual([1, 2, 3]);
+    expect(second.layers.map((layer) => layer.role)).toEqual(["fading", "leaving", "entering"]);
+
+    const third = plan(freeze(second.layers, 150), "#/typos", TYPOS);
+    expect(third.layers.map((layer) => layer.id)).toEqual([2, 3, 4]);
+    expect(third.layers.map((layer) => layer.role)).toEqual(["fading", "leaving", "entering"]);
+
+    const fourth = plan(freeze(third.layers, 150), "#/search", SEARCH);
+    expect(fourth.layers.map((layer) => layer.id)).toEqual([3, 4, 5]);
+    expect(fourth.layers).toHaveLength(3);
+    for (const result of [first, second, third, fourth]) {
+      expect(new Set(result.layers.map((layer) => layer.id)).size).toBe(result.layers.length);
+    }
+  });
+
+  it("回到刚离开的页面也是新的一层：同一路由的两个图层各有各的 id", () => {
+    const first = plan([resting("#/", START)], "#/works", WORKS);
+    const second = plan(freeze(first.layers, 200), "#/", START);
+    expect(second.layers.map((layer) => layer.key)).toEqual(["#/", "#/works", "#/"]);
+    expect(new Set(second.layers.map((layer) => layer.id)).size).toBe(3);
+  });
+});
