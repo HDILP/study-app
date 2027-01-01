@@ -163,6 +163,35 @@ async function checkPage(page, route, noWebGL) {
     }
   }
 
+  // 每页一个固定高度的滚动盒子：文档不滚动，页面内容都在自己的盒子里滚得到，没有双滚动条
+  await page.waitForFunction(() => document.querySelectorAll(".page-layer").length === 1, null, POLL);
+  const stage = await page.evaluate(readStage);
+  assertDocumentStill(stage, route.name);
+  assertScrollBox(stage, stage.layers[0], route.name);
+  const reach = await page.evaluate(() => {
+    const layer = document.querySelector(".page-layer-entering");
+    const rect = layer.getBoundingClientRect();
+    layer.scrollTop = layer.scrollHeight;
+    const last = layer.lastElementChild;
+    return {
+      top: rect.top,
+      overflowX: layer.scrollWidth - layer.clientWidth,
+      lastBottom: last === null ? rect.bottom : last.getBoundingClientRect().bottom,
+      layerBottom: rect.bottom,
+    };
+  });
+  if (Math.abs(reach.top) > 1) {
+    throw new Error(`${route.name}: 滚动盒子应从视口顶部开始（${reach.top}px）`);
+  }
+  if (reach.overflowX > 0) {
+    throw new Error(`${route.name}: 页面横向溢出 ${reach.overflowX}px，内容会被裁掉`);
+  }
+  if (reach.lastBottom > reach.layerBottom + 1) {
+    throw new Error(
+      `${route.name}: 滚到底后页面末尾应在盒子内（${reach.lastBottom} > ${reach.layerBottom}）`,
+    );
+  }
+
   if (noWebGL) {
     await page.waitForSelector('.scene-root[data-quality="css"] .scene-fallback', { timeout: 10000 });
     const fallback = await page.evaluate(() => {
@@ -263,7 +292,9 @@ function readStage() {
       inert: el.inert === true,
       pointerEvents: style.pointerEvents,
       position: style.position,
-      overflow: style.overflow,
+      overflowY: style.overflowY,
+      scrollTop: el.scrollTop,
+      clientHeight: el.clientHeight,
       static: el.classList.contains("page-layer-static"),
     };
   });
@@ -276,10 +307,7 @@ function readStage() {
       .map(Number);
     return { sx: sx || 0, sy: sy || 0 };
   });
-  const frozen = [...document.querySelectorAll(".page-layer-leaving .page-layer-scroll")].map((el) => {
-    const shifted = /translateY\(([-\d.]+)px\)/.exec(el.style.transform);
-    return shifted ? Number(shifted[1]) : 0;
-  });
+  const doc = document.documentElement;
   const stage = document.querySelector(".page-stage");
   const entering = document.querySelector(".page-layer-entering");
   const leaving = document.querySelector(".page-layer-leaving");
@@ -288,8 +316,12 @@ function readStage() {
     layers,
     filtered,
     blurs,
-    frozen,
-    scrollY: window.scrollY,
+    document: {
+      scrollY: window.scrollY,
+      scrollable: doc.scrollHeight - doc.clientHeight,
+      overflowY: getComputedStyle(doc).overflowY,
+    },
+    viewportHeight: window.innerHeight,
     animations: document.getAnimations().map((animation) => animation.animationName).filter(Boolean),
     legacyContent: document.querySelectorAll(".scene-content").length,
     stageTransform: stage ? getComputedStyle(stage).transform : null,
@@ -303,6 +335,24 @@ const POLL = { polling: 20, timeout: 10000 };
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
+}
+
+/** 文档不滚动：滚动只发生在每页自己的盒子里。 */
+function assertDocumentStill(stage, label) {
+  const doc = stage.document;
+  assert(
+    doc.overflowY === "hidden" && doc.scrollable <= 0 && doc.scrollY === 0,
+    `${label}: 文档不应滚动（scrollY=${doc.scrollY}，可滚动 ${doc.scrollable}px，overflow-y=${doc.overflowY}）`,
+  );
+}
+
+/** 这一层是与视口等高的滚动盒子（过渡中的位移不改变高度）。 */
+function assertScrollBox(stage, layer, label) {
+  assert(layer.overflowY === "auto", `${label}: 页面应是自己的滚动盒子，实际 overflow-y=${layer.overflowY}`);
+  assert(
+    Math.abs(layer.clientHeight - stage.viewportHeight) <= 1,
+    `${label}: 滚动盒子应与视口等高（${layer.clientHeight}/${stage.viewportHeight}）`,
+  );
 }
 
 async function openStage(page, hash, selector) {
@@ -377,7 +427,10 @@ async function checkTransition(page, withScene) {
   assert(leaving.inert && leaving.pointerEvents === "none", "退场层应不可交互");
   assert(!entering.inert && entering.pointerEvents !== "none", "进场层应可交互");
   assert(stage.hitInEntering && !stage.hitInLeaving, "视口中心应命中进场层而不是退场层");
-  assert(leaving.position === "fixed" && entering.position !== "fixed", "退场层应固定在视口上");
+  // 两页各是一个铺满视口的滚动盒子，文档不滚动
+  assertScrollBox(stage, leaving, "退场层");
+  assertScrollBox(stage, entering, "进场层");
+  assertDocumentStill(stage, "切页时");
   assert(!stage.animations.includes("rise"), `过渡期间不应有页面自带的 rise 动画，实际 ${stage.animations.join(" / ")}`);
   assert(
     stage.legacyContent === 0 && stage.stageTransform === "none" && stage.stageFilter === "none",
@@ -485,26 +538,64 @@ async function checkTransition(page, withScene) {
   assertSettled(await page.evaluate(readStage), "search");
 }
 
-/** 旧页冻结在原滚动位置退场，新页从顶部开始。 */
-async function checkScrollFreeze(page) {
+/** 每页一个滚动盒子：文档不滚动，旧页冻结在原滚动位置退场，新页从顶部开始，各页互不影响。 */
+async function checkPerPageScroll(page) {
   await openStage(page, "#/due", ".due-page");
+  // 同一个上下文里这是 hash 跳转：先让上一次切页的过渡走完
+  await advance(page, 600);
+  await waitForLayerCount(page, 1);
   await page.setViewportSize({ width: 390, height: 320 });
+  let stage = await page.evaluate(readStage);
+  assert(stage.layers.length === 1, "直接打开页面时只有一页");
+  assertDocumentStill(stage, "当前页");
+  assertScrollBox(stage, stage.layers[0], "当前页");
   const scrolled = await page.evaluate(() => {
-    window.scrollTo(0, document.documentElement.scrollHeight);
-    return window.scrollY;
+    const layer = document.querySelector(".page-layer-entering");
+    layer.scrollTop = layer.scrollHeight;
+    return layer.scrollTop;
   });
-  assert(scrolled > 0, `到期复习页在小视口下应可滚动，实际 scrollY=${scrolled}`);
+  assert(scrolled > 0, `到期复习页在小视口下应可滚动，实际 scrollTop=${scrolled}`);
+
   await navigateTo(page, "#/works", ".works-page");
-  const stage = await page.evaluate(readStage);
-  assert(stage.scrollY === 0, `新页应从顶部开始，实际 scrollY=${stage.scrollY}`);
+  stage = await page.evaluate(readStage);
+  const [leaving, entering] = stage.layers;
   assert(
-    stage.frozen.length === 1 && Math.abs(stage.frozen[0] + scrolled) < 1,
-    `旧页应冻结在原来的滚动位置（${scrolled}px），实际 ${stage.frozen.join(" / ")}`,
+    Math.abs(leaving.scrollTop - scrolled) < 1,
+    `旧页应冻结在原滚动位置（${scrolled}px），实际 ${leaving.scrollTop}`,
   );
-  assert(stage.layers[0].overflow === "hidden", "退场层应裁到视口大小");
+  assert(entering.scrollTop === 0, `新页应从顶部开始，实际 scrollTop=${entering.scrollTop}`);
+  assertDocumentStill(stage, "切页后");
+
+  // 各页互不影响：滚新页，旧页不动
+  const afterScroll = await page.evaluate(() => {
+    const enteringLayer = document.querySelector(".page-layer-entering");
+    enteringLayer.scrollTop = enteringLayer.scrollHeight;
+    return {
+      leaving: document.querySelector(".page-layer-leaving").scrollTop,
+      entering: enteringLayer.scrollTop,
+    };
+  });
+  assert(
+    Math.abs(afterScroll.leaving - scrolled) < 1,
+    `滚新页不应带动旧页：${scrolled} → ${afterScroll.leaving}`,
+  );
+  assert(afterScroll.entering > 0, "新页应能独立滚动");
+
+  // 过渡期间旧页一直停在原位置
+  await advance(page, 250);
+  stage = await page.evaluate(readStage);
+  assert(
+    Math.abs(stage.layers[0].scrollTop - scrolled) < 1,
+    `过渡期间旧页应保持原滚动位置，实际 ${stage.layers[0].scrollTop}`,
+  );
   await advance(page, 500);
   await waitForLayerCount(page, 1);
-  assertSettled(await page.evaluate(readStage), "works");
+  stage = await page.evaluate(readStage);
+  assertSettled(stage, "works");
+  assert(
+    Math.abs(stage.layers[0].scrollTop - afterScroll.entering) < 1,
+    "结束后新页停在自己滚动到的位置",
+  );
 }
 
 /** 减少动态效果：瞬时切换，不加位移与模糊。 */
@@ -580,7 +671,7 @@ try {
       noWebGL: false,
       checks: [
         { name: "切页过渡", run: (page) => checkTransition(page, true) },
-        { name: "滚动冻结", run: checkScrollFreeze },
+        { name: "每页滚动盒子", run: checkPerPageScroll },
       ],
     },
     { mode: "no-webgl", noWebGL: true, checks: [{ name: "切页过渡", run: (page) => checkTransition(page, false) }] },
