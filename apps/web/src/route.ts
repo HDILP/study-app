@@ -9,6 +9,7 @@ export type Route =
   | { readonly kind: "walk"; readonly workId: string; readonly locateUnitId?: string }
   | { readonly kind: "typos" }
   | { readonly kind: "settings" }
+  | { readonly kind: "plan" }
   | { readonly kind: "import" };
 
 export const START_ROUTE: Route = { kind: "start" };
@@ -19,6 +20,7 @@ const SIMPLE_ROUTES: ReadonlySet<string> = new Set([
   "search",
   "typos",
   "settings",
+  "plan",
   "import",
 ]);
 
@@ -97,6 +99,7 @@ export function routeScene(route: Route): SceneStateName {
     case "typos":
       return "typos";
     case "settings":
+    case "plan":
     case "import":
       return "settings";
   }

@@ -1789,6 +1789,22 @@ body {
   accent-color: #5fd9b0;
 }
 
+/* 计划页：期限与进度在上，范围在下。 */
+.plan-page .plan-progress {
+  display: grid;
+  gap: 4px;
+}
+
+.plan-page .plan-progress .scope-summary {
+  margin: 0;
+  color: #c6cfdd;
+  font-size: 0.9rem;
+}
+
+.plan-page .plan-scope {
+  margin-top: 16px;
+}
+
 .settings-page .settings-saved {
   color: #8fe3c8;
 }
