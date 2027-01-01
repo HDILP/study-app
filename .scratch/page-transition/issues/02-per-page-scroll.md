@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done（`ticket/02-per-page-scroll`，已合入 `v2`）
 
 - [ ] 文档不再滚动；每页一个固定高度的滚动容器，各页滚动位置互不影响
 - [ ] 切页时旧页冻结在原滚动位置退场，新页从顶部开始
