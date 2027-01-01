@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 计划的数据形状与进度算法
 
-**Status:** ready-for-agent
+**Status:** done（`ticket/02-plan-page`，已合入 `v2`）
 
 - [ ] 从起始页与到期复习页的摘要都能进到计划页
 - [ ] 勾选单元、整本教材、全部、英语题型都即时保存并即时改变进度数字
