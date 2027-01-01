@@ -2088,39 +2088,16 @@ body {
   padding: 8px 0;
 }
 
-/* 范围抽屉：折叠在页头下方，面板本身是衬底 */
-.review-page .scope-drawer {
-  border-radius: 16px;
-  padding: 10px 16px;
+/* 范围摘要：并进页头指标，点它去计划页改 */
+a.plan-scope-link {
   color: #c6cfdd;
+  text-decoration: none;
 }
 
-.review-page .scope-drawer-summary {
-  cursor: pointer;
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: #c6cfdd;
-  padding: 4px 0;
-}
-
-.review-page .scope-drawer-summary:focus-visible {
-  outline: 2px solid #5fd9b0;
-  outline-offset: 3px;
-  border-radius: 8px;
-}
-
-.review-page .scope-drawer-body {
-  display: grid;
-  gap: 12px;
-  padding: 8px 0 6px;
-}
-
-.review-page .scope-filter {
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  padding: 0;
-  margin: 0;
+a.plan-scope-link:hover,
+a.plan-scope-link:focus-visible {
+  color: #eef2f8;
+  text-decoration: underline;
 }
 
 .review-page .scope-filter-actions {

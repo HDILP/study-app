@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createEmptyState, importContentPack, listWorks, type ContentPack } from "@study-app/core";
 import { DueReview } from "../src/DueReview";
+import { PlanPage } from "../src/PlanPage";
 import { SequentialWalk } from "../src/SequentialWalk";
 import { WorksPage } from "../src/WorksPage";
 import { buildDueQueue } from "../src/dueQueue";
@@ -92,7 +93,7 @@ describe("Web 英语词表界面", () => {
     expect(html).toContain(">开始<");
   });
 
-  it("到期复习页在英语词表内容包中显示筛选，并以中文释义提示、英文整词挖空", () => {
+  it("到期复习页在英语词表内容包中以中文释义提示、英文整词挖空，范围只留摘要", () => {
     const state = createEmptyState();
     const queue = buildDueQueue(englishOnlyPack, state, DEFAULT_STUDY_SETTINGS, [], "all");
     const html = renderToStaticMarkup(
@@ -102,20 +103,42 @@ describe("Web 英语词表界面", () => {
         settings: DEFAULT_STUDY_SETTINGS,
         queue,
         selectedUnits: [],
-        onSelectedUnitsChange: () => {},
         vocabKind: "all",
-        onVocabKindChange: () => {},
         onRate: () => {},
         onToggleCharacterError: () => {},
         onOpenWorks: () => {},
       }),
     );
-    expect(html).toContain("两者都选");
-    expect(html).toContain("只复习单词");
-    expect(html).toContain("只复习短语");
+    expect(html).toContain('href="#/plan"');
+    expect(html).toContain("范围：全部");
+    expect(html).not.toContain("两者都选");
     expect(html).toContain("释义提示");
     expect(html).toContain("放弃；抛弃");
     expect(html).toContain("_______");
+  });
+
+  it("计划页在英语内容包里给出题型三选一，只有中文时不出现", () => {
+    const englishHtml = renderToStaticMarkup(
+      createElement(PlanPage, {
+        pack: englishOnlyPack,
+        state: createEmptyState(),
+        plan: DEFAULT_STUDY_SETTINGS.plan,
+        onPlanChange: () => {},
+      }),
+    );
+    expect(englishHtml).toContain("两者都选");
+    expect(englishHtml).toContain("只复习单词");
+    expect(englishHtml).toContain("只复习短语");
+
+    const chineseHtml = renderToStaticMarkup(
+      createElement(PlanPage, {
+        pack: chineseOnlyPack,
+        state: createEmptyState(),
+        plan: DEFAULT_STUDY_SETTINGS.plan,
+        onPlanChange: () => {},
+      }),
+    );
+    expect(chineseHtml).not.toContain("只复习单词");
   });
 
   it("只有中文作品时到期复习页不显示英语筛选", () => {
@@ -128,9 +151,7 @@ describe("Web 英语词表界面", () => {
         settings: DEFAULT_STUDY_SETTINGS,
         queue,
         selectedUnits: [],
-        onSelectedUnitsChange: () => {},
         vocabKind: "all",
-        onVocabKindChange: () => {},
         onRate: () => {},
         onToggleCharacterError: () => {},
         onOpenWorks: () => {},
@@ -152,9 +173,7 @@ describe("Web 英语词表界面", () => {
         settings: DEFAULT_STUDY_SETTINGS,
         queue,
         selectedUnits: [],
-        onSelectedUnitsChange: () => {},
         vocabKind: "word",
-        onVocabKindChange: () => {},
         onRate: () => {},
         onToggleCharacterError: () => {},
         onOpenWorks: () => {},
