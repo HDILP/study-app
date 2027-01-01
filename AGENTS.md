@@ -12,6 +12,10 @@ Run commands (`npm test`, `npm run typecheck`, `npm run build`, `npm run dev`), 
 - Integration branch for the v2 redesign is `v2`. `main` and `v1` are released history: do not edit them directly. Do ticket work on `ticket/NN-slug` branches and merge into integration.
 - The web build is published at <https://study-review.space.mcode.cn>; how to build and update it is in `docs/deploy-web.md`.
 
+## Page transition
+
+Page changes run one continuous transition in `apps/web/src/transition/`: the old page fades out, the new page fades in, the whole page slides 28px along the camera direction, and a speed-driven directional blur appears at peak speed. The scene camera and the page share one timeline (500ms, `cubic-bezier(0.33, 0, 0, 1)`). It runs only on route changes; revealing an answer, the next sentence, and drawers do not transition. Each page is its own scroll box; the document does not scroll. The decision is in `docs/adr/0013-page-transition-owns-content-shift.md`.
+
 ## Agent skills
 
 ### Issue tracker

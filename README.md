@@ -6,12 +6,14 @@
 
 v2 的界面重做（12 个工单）已完成：起始页两扇门、hash 路由、全局极光场景层（无 WebGL 时退化为 CSS 渐变）、搜索、推进位置随学习状态跨设备传递、legacy 端逐篇推进与主界面整理，以及文案与可读性收尾。
 
-网页版当前发布在 <https://study-review.space.mcode.cn>（2026-12-31 上线，内容为 `v2` 构建产物），更新方式见 `docs/deploy-web.md`。
+页面过渡（3 个工单，2027-01-01 完成并上线）：切页是一个连续动作——旧页淡出、新页淡入，整页沿镜头行进方向滑 28px，最快时带速度驱动的方向性动态模糊，场景镜头与页面共用同一条时间线（500ms、`cubic-bezier(0.33, 0, 0, 1)`）；每页一个滚动盒子，旧页冻结在原滚动位置退场、新页从顶部开始；浏览器后退 / 前进走同一套过渡。口径见 `docs/adr/0013-page-transition-owns-content-shift.md`。
+
+网页版当前发布在 <https://study-review.space.mcode.cn>（2027-01-01 上线页面过渡版本，内容为 `v2` 提交 `183c4e2` 的构建产物），更新方式见 `docs/deploy-web.md`。
 
 ## 能力
 
 - **内容包**：导入运行时 JSON（`study-app/pack@1`），支持中文古诗文的句子、注释与翻译单元，以及英语单词/短语词表；创作格式（Markdown + CSV）用 `npm run convert` 转成运行时 JSON。已导入后仍可从起始页的「导入导出」重新导入内容包；新内容包更新了单元 id 时按 `migrations` 迁移并保存学习状态，无法对齐时拒绝导入并保留旧的 pack/state。
-- **界面与路由**：深色极光场景层贯穿所有页面，切换页面时镜头推移；起始页是两扇门（到期复习挂今日到期数，逐篇推进挂上次推进到哪），错字、设置、导入导出与搜索是次级入口。全部走 hash 路由：`#/`、`#/due`、`#/works`、`#/walk/<workId>`、`#/search`、`#/typos`、`#/settings`、`#/import`，空 hash 与未知路径回落起始页。没有 WebGL 时退化为 CSS 静态渐变，系统开启减少动态效果时画面静止。当前构建产物 JS 约 235 kB gzip（其中 three.js 约 141 kB），CSS 约 7 kB gzip。
+- **界面与路由**：深色极光场景层贯穿所有页面，切换页面时镜头推移；切页走一套连续过渡（旧页淡出、新页淡入，整页沿镜头方向滑 28px，最快时带方向性动态模糊，500ms 与镜头共用一条时间线），页内状态变化（揭示答案、下一句、抽屉）不做过渡；每页一个滚动盒子，旧页冻结在原滚动位置退场、新页从顶部开始；浏览器后退 / 前进走同一套过渡。起始页是两扇门（到期复习挂今日到期数，逐篇推进挂上次推进到哪），错字、设置、导入导出与搜索是次级入口。全部走 hash 路由：`#/`、`#/due`、`#/works`、`#/walk/<workId>`、`#/search`、`#/typos`、`#/settings`、`#/import`，空 hash 与未知路径回落起始页。没有 WebGL 时退化为 CSS 静态渐变，系统开启减少动态效果时画面静止。当前构建产物 JS 约 237 kB gzip（构建后 864 kB，其中 three.js 约 141 kB），CSS 约 6.8 kB gzip（构建后 32.6 kB）。
 - **搜索**：从起始页与作品列表进入 `#/search`，搜作品标题、句子、注释、单词与短语（不搜译文与错字），结果按类型分组并可筛选教材；每条结果可「查看」定位到逐篇推进的复习单元，或「直接复习」单个单元（评分写学习状态，不写推进位置）。
 - **到期复习**：按 FSRS 重放复习记录计算到期时间；每日上限按 UTC 日统计当前范围内今日已复习的不同单元数并扣减剩余额度，今日已复习的单元不再入队；支持教材/单元/题型范围筛选，英语可只复习单词或只复习短语；设置考试日期后按距考试天数上调目标留存率并暂停引入新单元。评分写为 `remember` / `forgot` / `wrong`，评分后显示「下次复习：<本地日期时间>」。
 - **逐篇推进**：按作品顺序逐句推进，首句提示标题与作者，其余句提示上一句原文；答案揭示期间固定展示评分时的提示快照，不随队列重算翻转。推进位置随学习状态传递：进入与翻到下一个单元时写入，评分不改变位置；作品列表标出上次推进到哪，「继续」从停下的复习单元原地开始。
@@ -31,7 +33,7 @@ v2 的界面重做（12 个工单）已完成：起始页两扇门、hash 路由
 - `apps/mobile`：Capacitor 8 的 Android 壳与 Android 工程，加载同一份 `apps/web` 构建产物。
 - `legacy-android`：Android 4.4 原生客户端（手写界面与 SQLite，固定推进规则），有自己的测试与构建脚本。
 - `conformance`：跨实现一致性套件与 JSON 向量。
-- `scripts/`：创作格式转换脚本与 Web 冒烟脚本（`smoke.mjs`，只在 CI 里运行）。
+- `scripts/`：创作格式转换脚本与 Web 冒烟脚本（`smoke.mjs`，CI 门禁；本地可先 `npm run build` 再手动跑）。
 - `docs/`：ADR、Agent 约定、[网页版部署说明](docs/deploy-web.md)、打包说明（`docs/packaging.md`）与格式文档——[内容包格式](docs/formats/content-pack.md)、[学习状态文件格式](docs/formats/learning-state.md)。
 - `.scratch/`：本地 markdown 任务与 spec；领域词汇表是仓库根目录的 `GLOSSARY.md`。
 
@@ -61,7 +63,7 @@ npm run package:android  # 构建前端并同步到 Android 工程（APK 需 JDK
 
 大部分测试与编译已经放到 GitHub Actions（见 `.github/workflows/`）：
 
-- `ci.yml`：推送 / PR 时运行核心与 Web 测试、类型检查、Web 构建、一致性套件、Web 冒烟（Playwright，对构建产物起静态服务遍历全部路由并检查无 WebGL 时的 CSS 渐变降级），以及 legacy Android 的 JVM 测试与 APK 构建（产物 `legacy-android-apk`）。
+- `ci.yml`：推送 / PR 时运行核心与 Web 测试、类型检查、Web 构建、一致性套件、Web 冒烟（Playwright，对构建产物起静态服务遍历全部路由、检查无 WebGL 时的 CSS 渐变降级，以及切页过渡、每页滚动盒子、减少动态效果、后退 / 前进），以及 legacy Android 的 JVM 测试与 APK 构建（产物 `legacy-android-apk`）。
 - `package.yml`：在推送到 `main` / `v1`、打 `v*` 标签或手动触发时构建并上传 `web-dist`、`legacy-android-apk`、`android-debug-apk` 与 `windows-desktop`（NSIS 安装包）。
 - 配方要点见 `docs/packaging.md` 的「GitHub Actions CI」。
 

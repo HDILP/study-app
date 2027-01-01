@@ -49,7 +49,7 @@
 
 ## 构建与测试
 
-工具链路径见 `/workspace/study-app-notes/android-toolchain.md`（沙箱内 JDK 17 + Android SDK API 19 + build-tools 34.0.0，没有 Gradle/模拟器/adb）。
+沙箱里的工具链在仓库外：JDK 17 在 `/workspace/.toolchain/jdk17`，Android SDK 在 `/workspace/.toolchain/android-sdk`（`platforms/android-19` + `build-tools/34.0.0`）。`build.sh` 把它们作为 `JAVA_HOME` / `ANDROID_HOME` 的默认值，可用环境变量覆盖。沙箱没有 Gradle、没有模拟器与 system image、没有 adb 设备，所以只走手工流水线（`aapt2 → javac → d8 → zipalign → apksigner`），不要下载 Gradle / AndroidX。
 
 ```bash
 bash legacy-android/test.sh    # 纯 Java JVM 测试 + SQLite 3.7.11 子集/CRUD 冒烟 + 现代端解析导出验证

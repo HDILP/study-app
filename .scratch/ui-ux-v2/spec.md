@@ -130,8 +130,8 @@ walkPositions?: readonly {
 
 **全局场景**
 
-- 一张画布、一个渲染器、一个场景状态机；每个页面对应一组场景参数（强度、色调、镜头位置、遮罩档位等），切页时对全部参数做约 1.1 秒的缓动补间。
-- 内容层是普通 DOM，随镜头位移与缩放；文字与控件不进 WebGL。
+- 一张画布、一个渲染器、一个场景状态机；每个页面对应一组场景参数（强度、色调、镜头位置、遮罩档位等），切页时对全部参数做缓动补间，时长与曲线由页面过渡驱动（500ms，见 ADR-0013）。
+- 内容层是普通 DOM，不再随镜头位移与缩放（位移与模糊改由页面过渡接管，见 ADR-0013）；文字与控件不进 WebGL。
 - 遮罩三档：起始页几乎不遮，作品列表与复习页在卡片下垫一层；文字块在亮带下必须有实体衬底或让构图避开亮带。
 - 场景层按 0.5 倍设备像素渲染再拉伸，合成与颗粒在全分辨率做；辉光只取极光。
 - 没有 WebGL 时退化为 CSS 静态渐变；系统开启减少动态效果时冻结时间并瞬时切换；页面隐藏时暂停。
@@ -163,7 +163,7 @@ walkPositions?: readonly {
 
 ## Further Notes
 
-- 原型：分支 `prototype/aurora-scene`（从 `main` 开，worktree 在 `/workspace/study-app-notes/aurora-worktree`），截图在 `/workspace/study-app-notes/prototype/`。原型是 throwaway，不合并到 `main`。
-- 决策记录：`/workspace/study-app-notes/ui-ux-v2-decisions.md`；ADR 0010（位置随学习状态传递）、ADR 0011（全局 WebGL 场景）；`GLOSSARY.md` 的「推进位置」。
+- 原型：分支 `prototype/aurora-scene`（从 `main` 开，throwaway，不合并到 `main`）。原型的截图与测量脚本在仓库外的沙箱目录，不随仓库保留。
+- 决策记录已并入本 spec；另见 ADR 0010（位置随学习状态传递）、ADR 0011（全局 WebGL 场景）；`GLOSSARY.md` 的「推进位置」。
 - 风险：动态手感与帧率没在真机验证（原型环境无 GPU，软件渲染每帧 80–130 毫秒）；低端安卓需要降档策略（关辉光、降分辨率、静态帧）；three.js 体积需实测。
 - 原型自评待改：极光亮核过亮（近白）、桌面端星轨像划痕、起始页衬底在桌面上能看出矩形边界。
