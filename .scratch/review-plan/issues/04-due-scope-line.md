@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 计划的数据形状与进度算法、02 计划页
 
-**Status:** ready-for-agent
+**Status:** done（`ticket/04-due-scope-line`，已合入 `v2`）
 
 - [ ] 抽屉从到期复习页移除，范围内不再能勾选
 - [ ] 头部一行摘要说明当前范围与题型，点击进计划页
