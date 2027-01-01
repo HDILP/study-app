@@ -12,6 +12,7 @@ import {
   type LayerSnapshot,
   type LayerVisual,
 } from "./layers";
+import type { NavDirection } from "./navDirection";
 import type { TransitionTimeline } from "./timeline";
 
 export interface PageTransitionStageProps {
@@ -20,6 +21,8 @@ export interface PageTransitionStageProps {
   readonly routeKey: string;
   /** 本次路由变化的时间线：与场景镜头共用，页面过渡在提交时给它盖章 */
   readonly transition?: TransitionTimeline | null;
+  /** 这次导航的历史方向：只在镜头不动的路由对上决定位移方向（前进向左、后退向右）。 */
+  readonly navDirection: NavDirection;
   readonly renderPage: (route: Route) => ReactNode;
 }
 
@@ -95,11 +98,12 @@ export function PageTransitionStage({
   route,
   routeKey,
   transition = null,
+  navDirection,
   renderPage,
 }: PageTransitionStageProps) {
   const reducedMotion = useReducedMotion();
   const [layers, setLayers] = useState<readonly LayerMotion[]>(
-    () => planLayers([], { key: routeKey, route }).layers,
+    () => planLayers([], { key: routeKey, route }, { reducedMotion, navDirection }).layers,
   );
   const layersRef = useRef(layers);
   layersRef.current = layers;
@@ -127,6 +131,7 @@ export function PageTransitionStage({
 
   // 路由变化，或减少动态效果中途打开：在渲染期就换图层（不等 passive effect），
   // 否则被打断的页会从零重播。减少动态效果下只留新页在原位，提交时把半途的位移与滤镜收干净。
+  // 历史方向只在换层这一刻读：方向变了但路由没变（同一 hash 的条目之间遍历）不算换页，不重新规划。
   if (plannedFor.key !== routeKey || plannedFor.reducedMotion !== reducedMotion) {
     setPlannedFor({ key: routeKey, reducedMotion });
     // 各层此刻的画面状态与自己的滚动位置：DOM 还没改，读到的是各层真实的偏移
@@ -137,7 +142,7 @@ export function PageTransitionStage({
         elementsRef.current.get(layer.id)?.scrollTop ?? 0,
       ),
     );
-    const plan = planLayers(snapshots, { key: routeKey, route }, { reducedMotion });
+    const plan = planLayers(snapshots, { key: routeKey, route }, { reducedMotion, navDirection });
     pendingRef.current = plan;
     if (!plan.animated) visualsRef.current.clear();
     setLayers(plan.layers);

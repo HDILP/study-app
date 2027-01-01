@@ -29,6 +29,7 @@ import {
 } from "./settings";
 import { importLearningStateText } from "./stateImport";
 import { buildStartPageData } from "./startPage";
+import { installNavDirection, type NavDirection } from "./transition/navDirection";
 import { PageTransitionStage } from "./transition/PageTransitionStage";
 import { createTimeline, type TransitionTimeline } from "./transition/timeline";
 import { recordWalkPosition } from "./walkPosition";
@@ -65,6 +66,8 @@ export default function App() {
   const stateRef = useRef(state);
   const [settings, setSettings] = useState<ResolvedStudySettings>(() => loadSettings());
   const [route, setRoute] = useState<Route>(() => parseRoute(readHash()));
+  // 这次导航是前进还是后退：镜头不动的路由对（设置 ↔ 导入导出）据此决定位移方向
+  const [navDirection, setNavDirection] = useState<NavDirection>("forward");
   const [dueScopeUnits, setDueScopeUnits] = useState<string[]>([]);
   const [vocabKind, setVocabKind] = useState<VocabKindSelection>("all");
   // 到期复习揭示答案时亮一下场景：seq 每次揭示自增，作为 SceneLayer 的 revealKey
@@ -79,11 +82,20 @@ export default function App() {
     const initial = readHash();
     const normalized = routeHref(parseRoute(initial));
     if (initial !== normalized) {
-      window.history.replaceState(null, "", normalized);
+      // 条目上已有的状态原样保留：历史方向的序号就存在里面
+      window.history.replaceState(window.history.state, "", normalized);
     }
-    const onHashChange = () => setRoute(parseRoute(readHash()));
+    // 历史方向追踪器先装上：它的监听先于下面的 hashchange，方向在换页前就备好了
+    const tracker = installNavDirection();
+    const onHashChange = () => {
+      setNavDirection(tracker.direction());
+      setRoute(parseRoute(readHash()));
+    };
     window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+      tracker.dispose();
+    };
   }, []);
 
   function navigate(next: Route) {
@@ -91,6 +103,8 @@ export default function App() {
     if (window.location.hash !== href) {
       window.location.hash = href;
     }
+    // 推入新条目：按前进。过渡在这次渲染里就规划，hashchange 随后才到
+    setNavDirection("forward");
     setRoute(next);
   }
 
@@ -349,6 +363,7 @@ export default function App() {
         route={route}
         routeKey={routeKey}
         transition={transition}
+        navDirection={navDirection}
         renderPage={renderPage}
       />
     </>
