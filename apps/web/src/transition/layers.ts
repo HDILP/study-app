@@ -27,6 +27,8 @@ export interface LayerSnapshot {
   readonly key: string;
   readonly route: Route;
   readonly visual: LayerVisual;
+  /** 这一层自己的滚动位置（像素）：每页一个滚动盒子，位置只属于这一页。 */
+  readonly scrollTop: number;
 }
 
 /** 一层在一次过渡里的运动：起点、终点与时长。 */
@@ -38,6 +40,8 @@ export interface LayerMotion {
   readonly from: LayerVisual;
   readonly to: LayerVisual;
   readonly durationMs: number;
+  /** 这次换层后这一层停在的滚动位置：新页从顶部开始，其余各层保持自己的。 */
+  readonly scrollTop: number;
 }
 
 export interface LayerPlan {
@@ -69,8 +73,8 @@ function cam(route: Route): readonly [number, number] {
   return SCENE_STATES[routeScene(route)].cam;
 }
 
-function resting(id: number, key: string, route: Route): LayerMotion {
-  return { id, key, route, role: "entering", from: REST, to: REST, durationMs: 0 };
+function resting(id: number, key: string, route: Route, scrollTop: number): LayerMotion {
+  return { id, key, route, role: "entering", from: REST, to: REST, durationMs: 0, scrollTop };
 }
 
 /**
@@ -79,7 +83,8 @@ function resting(id: number, key: string, route: Route): LayerMotion {
  * 刚离开的页退场（沿镜头行进的反方向滑出并淡出），新页从反方向滑入并淡入；
  * 更早的退场页快速淡出，再早的直接让位，所以最多三页同时在场。
  * 起点取各层此刻在画面上的样子：过渡中途再切页时从当前状态接着走，不从零重播。
- * 首屏、同一路由、减少动态效果下不过渡，只留新页在原位。
+ * 滚动位置同理：留在场上的各层保持自己此刻的滚动位置，新页从顶部开始。
+ * 首屏、同一路由、减少动态效果下不过渡，只留新页在原位；同一路由连滚动位置也不动。
  */
 export function planLayers(
   snapshots: readonly LayerSnapshot[],
@@ -88,8 +93,15 @@ export function planLayers(
 ): LayerPlan {
   const id = snapshots.reduce((max, snapshot) => Math.max(max, snapshot.id), 0) + 1;
   const top = snapshots[snapshots.length - 1];
-  if (options.reducedMotion === true || top === undefined || top.key === next.key) {
-    return { layers: [resting(id, next.key, next.route)], animated: false };
+  if (top === undefined) {
+    return { layers: [resting(id, next.key, next.route, 0)], animated: false };
+  }
+  if (top.key === next.key) {
+    // 同一路由不换页（减少动态效果开关）：连滚动位置也不动
+    return { layers: [resting(id, next.key, next.route, top.scrollTop)], animated: false };
+  }
+  if (options.reducedMotion === true) {
+    return { layers: [resting(id, next.key, next.route, 0)], animated: false };
   }
 
   const direction = contentDirection(cam(top.route), cam(next.route));
@@ -106,6 +118,7 @@ export function planLayers(
       from: earlier.visual,
       to: { x: earlier.visual.x, y: earlier.visual.y, opacity: 0 },
       durationMs: FAST_FADE_MS,
+      scrollTop: earlier.scrollTop,
     });
   }
   layers.push({
@@ -116,6 +129,7 @@ export function planLayers(
     from: top.visual,
     to: { x: slide.x, y: slide.y, opacity: 0 },
     durationMs: TRANSITION_MS,
+    scrollTop: top.scrollTop,
   });
   layers.push({
     id,
@@ -125,6 +139,7 @@ export function planLayers(
     from: { x: negate(slide.x), y: negate(slide.y), opacity: 0 },
     to: REST,
     durationMs: TRANSITION_MS,
+    scrollTop: 0,
   });
   return { layers, animated: true };
 }

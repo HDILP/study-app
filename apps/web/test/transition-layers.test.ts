@@ -22,8 +22,8 @@ const REST = { x: 0, y: 0, opacity: 1 };
 const MS = 500;
 const SHIFT = 28;
 
-function resting(key: string, route: Route, id = 1): LayerSnapshot {
-  return { id, key, route, visual: REST };
+function resting(key: string, route: Route, id = 1, scrollTop = 0): LayerSnapshot {
+  return { id, key, route, visual: REST, scrollTop };
 }
 
 function plan(from: readonly LayerSnapshot[], key: string, route: Route, reducedMotion = false) {
@@ -37,6 +37,7 @@ function freeze(layers: readonly LayerMotion[], elapsed: number): LayerSnapshot[
     key: layer.key,
     route: layer.route,
     visual: layerFrame(layer, elapsed).visual,
+    scrollTop: layer.scrollTop,
   }));
 }
 
@@ -205,5 +206,56 @@ describe("层状态机：打断", () => {
     const second = plan(freeze(first.layers, 200), "#/", START);
     expect(second.layers.map((layer) => layer.key)).toEqual(["#/", "#/works", "#/"]);
     expect(new Set(second.layers.map((layer) => layer.id)).size).toBe(3);
+  });
+});
+
+describe("层状态机：每页一个滚动盒子", () => {
+  it("切页：旧页停在自己原来的滚动位置退场，新页从顶部开始", () => {
+    for (const oldTop of [0, 640, 1200]) {
+      const { layers } = plan([resting("#/due", DUE, 1, oldTop)], "#/works", WORKS);
+      expect(layers.map((layer) => layer.scrollTop)).toEqual([oldTop, 0]);
+    }
+  });
+
+  it("各页滚动位置互不影响：打断时每层各自保持自己的位置，只有新页从顶部开始", () => {
+    const first = plan([resting("#/", START, 1, 320)], "#/works", WORKS);
+    // 过渡期间学习者把新页滚到了 900：旧页不受影响
+    const interrupted = freeze(first.layers, 200).map((snapshot) =>
+      snapshot.id === 2 ? { ...snapshot, scrollTop: 900 } : snapshot,
+    );
+    const second = plan(interrupted, "#/due", DUE);
+    expect(second.layers.map((layer) => [layer.role, layer.scrollTop])).toEqual([
+      ["fading", 320],
+      ["leaving", 900],
+      ["entering", 0],
+    ]);
+  });
+
+  it("回到刚离开的页面：新的一层从顶部开始，不继承同名旧层的滚动位置", () => {
+    const first = plan([resting("#/", START, 1, 500)], "#/works", WORKS);
+    const second = plan(freeze(first.layers, 200), "#/", START);
+    expect(second.layers.map((layer) => [layer.key, layer.scrollTop])).toEqual([
+      ["#/", 500],
+      ["#/works", 0],
+      ["#/", 0],
+    ]);
+  });
+
+  it("同一路由不换页（减少动态效果开关）：停在原来的滚动位置", () => {
+    for (const reducedMotion of [false, true]) {
+      const result = plan([resting("#/due", DUE, 1, 480)], "#/due", DUE, reducedMotion);
+      expect(result.animated).toBe(false);
+      expect(result.layers[0]?.scrollTop).toBe(480);
+    }
+  });
+
+  it("减少动态效果下换页与首屏：新页都从顶部开始", () => {
+    for (const result of [
+      plan([resting("#/due", DUE, 1, 480)], "#/works", WORKS, true),
+      plan([], "#/", START),
+    ]) {
+      expect(result.animated).toBe(false);
+      expect(result.layers[0]?.scrollTop).toBe(0);
+    }
   });
 });

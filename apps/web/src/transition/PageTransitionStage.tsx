@@ -12,12 +12,6 @@ import {
   type LayerSnapshot,
   type LayerVisual,
 } from "./layers";
-
-interface Pending {
-  readonly plan: LayerPlan;
-  /** 这次换层是不是路由变化引起的：只有路由变化才把滚动位置归到顶部 */
-  readonly routeChanged: boolean;
-}
 import type { TransitionTimeline } from "./timeline";
 
 export interface PageTransitionStageProps {
@@ -84,14 +78,15 @@ function useReducedMotion(): boolean {
   return reduced;
 }
 
-function snapshotOf(layer: LayerMotion, visual: LayerVisual): LayerSnapshot {
-  return { id: layer.id, key: layer.key, route: layer.route, visual };
+function snapshotOf(layer: LayerMotion, visual: LayerVisual, scrollTop: number): LayerSnapshot {
+  return { id: layer.id, key: layer.key, route: layer.route, visual, scrollTop };
 }
 
 /**
  * 页面过渡舞台：路由变化时旧页退场、新页进场，两页同时在场并交叉淡化，
  * 整页沿镜头行进的反方向滑一小段，位移最快时带方向性动态模糊。
  *
+ * 每页一个固定高度的滚动盒子，文档不滚动：旧页停在原来的滚动位置退场，新页从顶部开始。
  * 只在路由变化时过渡；页面内的状态变化（揭示答案、下一句、抽屉）不碰。
  * 过渡中途再切页立刻打断、从当前状态重新出发，更早的退场页快速淡出，最多三页同时在场。
  * 减少动态效果时瞬时切换、不加模糊；没有 WebGL 时照常（纯 DOM）。
@@ -110,15 +105,14 @@ export function PageTransitionStage({
   layersRef.current = layers;
   const transitionRef = useRef(transition);
   transitionRef.current = transition;
+  /** 各层的滚动盒子：既是图层，也是这一页自己的滚动容器 */
   const elementsRef = useRef(new Map<number, HTMLDivElement>());
-  const scrollersRef = useRef(new Map<number, HTMLDivElement>());
   /** 各层最近一帧写进 DOM 的视觉值：打断时从它接着走 */
   const visualsRef = useRef(new Map<number, LayerVisual>());
   const rafRef = useRef(0);
   /** 当前这组图层是为哪个路由、哪种动态效果设置的 */
   const [plannedFor, setPlannedFor] = useState(() => ({ key: routeKey, reducedMotion }));
-  const pendingRef = useRef<Pending | null>(null);
-  const frozenScrollRef = useRef(0);
+  const pendingRef = useRef<LayerPlan | null>(null);
   const leavingBlurRef = useRef<SVGFEGaussianBlurElement | null>(null);
   const enteringBlurRef = useRef<SVGFEGaussianBlurElement | null>(null);
 
@@ -133,30 +127,36 @@ export function PageTransitionStage({
 
   // 路由变化，或减少动态效果中途打开：在渲染期就换图层（不等 passive effect），
   // 否则被打断的页会从零重播。减少动态效果下只留新页在原位，提交时把半途的位移与滤镜收干净。
-  const routeChanged = plannedFor.key !== routeKey;
-  if (routeChanged || plannedFor.reducedMotion !== reducedMotion) {
+  if (plannedFor.key !== routeKey || plannedFor.reducedMotion !== reducedMotion) {
     setPlannedFor({ key: routeKey, reducedMotion });
+    // 各层此刻的画面状态与自己的滚动位置：DOM 还没改，读到的是各层真实的偏移
     const snapshots = layersRef.current.map((layer) =>
-      snapshotOf(layer, visualsRef.current.get(layer.id) ?? REST),
+      snapshotOf(
+        layer,
+        visualsRef.current.get(layer.id) ?? REST,
+        elementsRef.current.get(layer.id)?.scrollTop ?? 0,
+      ),
     );
     const plan = planLayers(snapshots, { key: routeKey, route }, { reducedMotion });
-    // 旧页此刻的滚动位置：DOM 还没改，读到的是它真实的偏移
-    frozenScrollRef.current = typeof window === "undefined" ? 0 : window.scrollY;
-    pendingRef.current = { plan, routeChanged };
+    pendingRef.current = plan;
     if (!plan.animated) visualsRef.current.clear();
     setLayers(plan.layers);
   }
 
-  // 提交后开跑：旧页冻结在原滚动位置退场，新页从顶部开始。
+  // 提交后开跑：旧页停在原来的滚动位置退场，新页从顶部开始。
   useLayoutEffect(() => {
-    const pending = pendingRef.current;
+    const plan = pendingRef.current;
     pendingRef.current = null;
     stopAnimation();
     for (const el of elementsRef.current.values()) clearLayerEffects(el);
     visualsRef.current.clear();
-    if (pending === null) return;
-    const { plan } = pending;
-    if (pending.routeChanged) window.scrollTo(0, 0);
+    if (plan === null) return;
+
+    // 每页一个滚动盒子：新页从顶部开始，留在场上的各层停在原来的滚动位置
+    for (const layer of plan.layers) {
+      const el = elementsRef.current.get(layer.id);
+      if (el !== undefined && el.scrollTop !== layer.scrollTop) el.scrollTop = layer.scrollTop;
+    }
     if (!plan.animated) return;
 
     const entering = plan.layers[plan.layers.length - 1];
@@ -170,13 +170,6 @@ export function PageTransitionStage({
     // 场景镜头与页面图层共用这条时间线：同一次提交里盖章，同一个进度函数
     const timeline = transitionRef.current;
     if (timeline !== null) timeline.startedAt = startedAt;
-
-    // 刚离开的页此前在文档流里：把它冻结成停在原滚动位置的一层
-    const leaving = plan.layers.find((layer) => layer.role === "leaving");
-    const leavingScroller = leaving === undefined ? undefined : scrollersRef.current.get(leaving.id);
-    if (leavingScroller !== undefined) {
-      leavingScroller.style.transform = `translateY(${-frozenScrollRef.current}px)`;
-    }
 
     // 快速淡出的页只改透明度、不位移，不挂模糊
     const blurOf = (layer: LayerMotion) =>
@@ -261,7 +254,7 @@ export function PageTransitionStage({
           <feGaussianBlur ref={enteringBlurRef} stdDeviation="0 0" />
         </filter>
       </svg>
-      <div className="app-root page-stage">
+      <div className="page-stage">
         {layers.map((layer) => (
           <div
             key={layer.id}
@@ -273,15 +266,7 @@ export function PageTransitionStage({
             aria-hidden={layer.role === "entering" ? undefined : true}
             inert={layer.role === "entering" ? undefined : true}
           >
-            <div
-              className="page-layer-scroll"
-              ref={(el) => {
-                if (el) scrollersRef.current.set(layer.id, el);
-                else scrollersRef.current.delete(layer.id);
-              }}
-            >
-              {renderPage(layer.route)}
-            </div>
+            {renderPage(layer.route)}
           </div>
         ))}
       </div>
