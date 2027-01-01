@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done（`ticket/01-page-transition`，已合入 `v2`）
 
 - [ ] 切页时旧页与新页同时在场并交叉淡化；结束后没有残留位移、模糊或动画
 - [ ] 页面过渡、动态模糊、场景镜头共用同一条时间线：500ms、cubic-bezier(0.33, 0, 0, 1)，两者在同一次提交里起跑
