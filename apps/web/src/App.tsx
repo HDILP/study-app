@@ -22,7 +22,7 @@ import { StateTransfer, type StateImportResult } from "./StateTransfer";
 import { WorksPage } from "./WorksPage";
 import { buildDueQueue } from "./dueQueue";
 import type { RevealPoint } from "./dueReviewView";
-import { planWithUnits, planWithVocabKind, vocabKindForPlan } from "./planView";
+import { vocabKindForPlan } from "./planView";
 import { preparePackImport } from "./packImport";
 import { START_ROUTE, parseRoute, routeHref, routeScene, type Route } from "./route";
 import {
@@ -286,9 +286,7 @@ export default function App() {
                 settings={settings}
                 queue={dueQueue}
                 selectedUnits={settings.plan.units}
-                onSelectedUnitsChange={(units) => handlePlanChange(planWithUnits(settings.plan, units))}
                 vocabKind={vocabKindForPlan(settings.plan.unitKinds)}
-                onVocabKindChange={(kind) => handlePlanChange(planWithVocabKind(settings.plan, kind))}
                 onRate={handleRate}
                 onToggleCharacterError={handleToggleCharacterError}
                 onReveal={handleReviewReveal}

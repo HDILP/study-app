@@ -1,14 +1,7 @@
 import { useMemo } from "react";
-import {
-  isVocabularyWork,
-  type ContentPack,
-  type LearningState,
-  type Rating,
-  type ReviewQueue,
-} from "@study-app/core";
+import type { ContentPack, LearningState, Rating, ReviewQueue } from "@study-app/core";
 import { ReviewCard, useReviewCardState } from "./ReviewCard";
-import { ScopeFilter } from "./ScopeFilter";
-import { VocabKindFilter, type VocabKindSelection } from "./VocabKindFilter";
+import type { VocabKindSelection } from "./VocabKindFilter";
 import { scopeSummaryText, type RevealPoint } from "./dueReviewView";
 import { formatExamCountdown, type ResolvedStudySettings } from "./settings";
 
@@ -18,10 +11,10 @@ interface DueReviewProps {
   settings: ResolvedStudySettings;
   /** 由 App 统一按相同范围与设置计算的到期队列 */
   queue: ReviewQueue & { mode: "due" };
+  /** 计划的范围：只读，改范围去计划页 */
   selectedUnits: readonly string[];
-  onSelectedUnitsChange: (units: string[]) => void;
+  /** 计划里的题型：只读，改题型去计划页 */
   vocabKind: VocabKindSelection;
-  onVocabKindChange: (kind: VocabKindSelection) => void;
   onRate: (unitId: string, rating: Rating) => void;
   onToggleCharacterError: (sentenceUnitId: string, charIndex: number) => void;
   /** 答案揭示时报告位置（视口归一化）；收起时报告 null */
@@ -34,9 +27,7 @@ export function DueReview({
   settings,
   queue,
   selectedUnits,
-  onSelectedUnitsChange,
   vocabKind,
-  onVocabKindChange,
   onRate,
   onToggleCharacterError,
   onReveal,
@@ -44,10 +35,6 @@ export function DueReview({
   const activeSelectedUnits = useMemo(
     () => selectedUnits.filter((unitKey) => unitKey in pack.units),
     [pack, selectedUnits],
-  );
-  const hasEnglishVocabulary = useMemo(
-    () => pack.works.some((work) => isVocabularyWork(work)),
-    [pack],
   );
   const examText = formatExamCountdown(queue.daysUntilExam ?? null);
   const remaining = queue.items.length;
@@ -66,25 +53,11 @@ export function DueReview({
           {examText && <span className="review-metric">{examText}</span>}
           <span className="review-metric">剩余 {remaining}</span>
           <span className="review-metric">积压 {backlog}</span>
+          <a className="review-metric plan-scope-link" href="#/plan">
+            范围：{scopeSummaryText(pack, activeSelectedUnits, vocabKind)}
+          </a>
         </div>
       </header>
-
-      <details className="scope-drawer scene-plate">
-        <summary className="scope-drawer-summary">
-          范围：{scopeSummaryText(pack, activeSelectedUnits, vocabKind)}
-        </summary>
-        <div className="scope-drawer-body">
-          <ScopeFilter
-            pack={pack}
-            selectedUnits={activeSelectedUnits}
-            onChange={onSelectedUnitsChange}
-            compact
-          />
-          {hasEnglishVocabulary && (
-            <VocabKindFilter value={vocabKind} onChange={onVocabKindChange} />
-          )}
-        </div>
-      </details>
 
       {queue.pausedNew && (
         <p className="review-notice" role="status">

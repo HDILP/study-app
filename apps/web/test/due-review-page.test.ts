@@ -64,9 +64,7 @@ function renderDue(options: {
       settings,
       queue,
       selectedUnits: options.selectedUnits ?? [],
-      onSelectedUnitsChange: () => {},
       vocabKind: options.vocabKind ?? "all",
-      onVocabKindChange: () => {},
       onRate: () => {},
       onToggleCharacterError: () => {},
     }),
@@ -188,12 +186,11 @@ describe("到期复习页", () => {
     expect(html).toContain("积压超过每日上限（8），暂停引入新内容");
   });
 
-  it("范围筛选收在抽屉里，抽屉摘要跟着范围与英语题型走", () => {
+  it("范围摘要并进页头，点它去计划页，筛选跟着范围与英语题型走", () => {
     const html = renderDue({ vocabKind: "word" });
-    expect(html).toContain("<details");
+    expect(html).not.toContain("<details");
+    expect(html).toContain('href="#/plan"');
     expect(html).toContain("范围：只复习单词");
-    expect(html).toContain('aria-label="整本教材：统编版必修上册"');
-    expect(html).toContain("第一单元");
     const scoped = renderDue({ selectedUnits: ["bx1/u1"] });
     expect(scoped).toContain("范围：统编版必修上册 · 第一单元");
   });
