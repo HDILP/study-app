@@ -7,6 +7,16 @@
 
 当前套件版本：**1.2.0**（向量 schema：`study-app/conformance@1`）。对应格式版本：内容包 `study-app/pack@1`、学习状态文件 `study-app/learning-state@1`、内部学习状态 `study-app/state@1`。1.2.0 起学习状态向量覆盖设置里的复习计划（`settings.plan`）。
 
+## 可选能力（`requires`）
+
+向量可以带一个 `requires` 数组，声明它需要客户端支持哪些可选能力。目前只有一个能力名：
+
+| 能力 | 含义 | 不支持的客户端 |
+| --- | --- | --- |
+| `settings.plan` | 学习状态设置里的复习计划（范围 + 期限，格式见 `docs/formats/learning-state.md`） | 跳过带该能力的向量，并在自己的测试输出里说明跳过原因 |
+
+参考实现（`packages/core`）支持全部能力，运行器不因 `requires` 改变行为。旧端（legacy）不实现 `settings.plan`：它解析时忽略该字段、写回时丢弃，因此那些向量对它是跳过项。加新能力时，先在这里登记，再给向量打标记。
+
 ## 如何运行
 
 需要 Node.js 22 或更新版本（参考实现是 TypeScript，运行器直接使用 Node 22 的原生 TypeScript 支持加载；第三方用其他语言或自己的运行器时只需要读取 JSON 向量）。

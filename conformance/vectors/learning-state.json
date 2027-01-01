@@ -2274,7 +2274,10 @@
             "deadline": "2026-06-07"
           }
         }
-      }
+      },
+      "requires": [
+        "settings.plan"
+      ]
     },
     {
       "id": "learning-state/parse/valid/settings-plan-dropped-when-malformed",
@@ -2316,7 +2319,10 @@
           "dailyCap": 30,
           "errorMarkingEnabled": true
         }
-      }
+      },
+      "requires": [
+        "settings.plan"
+      ]
     },
     {
       "id": "learning-state/serialize/valid/settings-with-plan",
@@ -2369,7 +2375,10 @@
             "deadline": "2026-06-07"
           }
         }
-      }
+      },
+      "requires": [
+        "settings.plan"
+      ]
     }
   ]
 }

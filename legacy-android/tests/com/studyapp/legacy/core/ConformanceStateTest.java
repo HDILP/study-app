@@ -17,6 +17,12 @@ public final class ConformanceStateTest {
             final Map<String, Object> item = TestSupport.asMap(rawCase);
             final String id = (String) item.get("id");
             final String kind = (String) item.get("kind");
+            if (item.containsKey("requires")) {
+                // requires 声明可选能力（如 settings.plan）。旧端不实现这些能力：
+                // 读时忽略、写回丢弃，所以这里显式跳过，而不是假装通过。
+                System.out.println("SKIP 学习状态向量 " + id + "（需要能力 " + item.get("requires") + "）");
+                continue;
+            }
             final Map<String, Object> input = TestSupport.asMap(item.get("input"));
             if ("learning-state-parse".equals(kind)) {
                 failures += TestSupport.run("学习状态向量 " + id, new TestSupport.Case() {

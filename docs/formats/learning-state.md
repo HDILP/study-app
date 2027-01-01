@@ -98,7 +98,7 @@
 | `unitKinds` | string[] | `[]` | 只算这些题型，取值 `sentence` / `annotation` / `translation` / `word` / `phrase`；空数组表示全部 |
 | `deadline` | string \| null | `null` | 期限，`YYYY-MM-DD`；`null` 表示不设期限 |
 
-旧端（legacy）还不认 `plan`：读时忽略、写回时丢弃，因此计划过旧端一圈会丢，但不会让导入失败；旧端待补齐。
+旧端（legacy）还不认 `plan`：读时忽略、写回时丢弃，因此计划过旧端一圈会丢，但不会让导入失败；旧端待补齐。一致性向量里涉及计划的用例带 `requires: ["settings.plan"]`，旧端跳过这些用例（见 `conformance/README.md`）。
 
 复习计划只排「覆盖」的节奏（范围内还有多少单元没复习过、按期限每天该过几个），**不改变调度结果**：它既不提前复习未到期的单元，也不改到期判定与目标留存率（见 ADR-0014）。`plan` 形状不对（`units` 不是非空字符串数组、`unitKinds` 含未知取值、`deadline` 不是合法日期）时，参考实现整体忽略 `plan`，按「全部范围 + 无期限」处理，不因此拒绝整份文件。
 
