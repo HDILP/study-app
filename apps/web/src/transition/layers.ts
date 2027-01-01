@@ -2,6 +2,7 @@ import { routeScene, type Route } from "../route";
 import { SCENE_STATES } from "../scene/states";
 import { TRANSITION_MS, curveProgress, curveSpeed } from "./curve";
 import { contentDirection } from "./direction";
+import type { NavDirection } from "./navDirection";
 
 /** 一层在画面上的样子：位移（像素）与不透明度。 */
 export interface LayerVisual {
@@ -83,13 +84,18 @@ function resting(id: number, key: string, route: Route, scrollTop: number): Laye
  * 刚离开的页退场（沿镜头行进的反方向滑出并淡出），新页从反方向滑入并淡入；
  * 更早的退场页快速淡出，再早的直接让位，所以最多三页同时在场。
  * 起点取各层此刻在画面上的样子：过渡中途再切页时从当前状态接着走，不从零重播。
+ * 后退 / 前进走同一套过渡：镜头移动时位移沿原路返回；镜头不动的路由对取历史方向（前进向左、后退向右）。
  * 滚动位置同理：留在场上的各层保持自己此刻的滚动位置，新页从顶部开始。
  * 首屏、同一路由、减少动态效果下不过渡，只留新页在原位；同一路由连滚动位置也不动。
  */
 export function planLayers(
   snapshots: readonly LayerSnapshot[],
   next: { readonly key: string; readonly route: Route },
-  options: { readonly reducedMotion?: boolean } = {},
+  options: {
+    readonly reducedMotion?: boolean;
+    /** 这次导航的历史方向：只在镜头不动的路由对上决定位移方向。 */
+    readonly navDirection?: NavDirection;
+  } = {},
 ): LayerPlan {
   const id = snapshots.reduce((max, snapshot) => Math.max(max, snapshot.id), 0) + 1;
   const top = snapshots[snapshots.length - 1];
@@ -104,7 +110,7 @@ export function planLayers(
     return { layers: [resting(id, next.key, next.route, 0)], animated: false };
   }
 
-  const direction = contentDirection(cam(top.route), cam(next.route));
+  const direction = contentDirection(cam(top.route), cam(next.route), options.navDirection);
   const slide = { x: times(direction.x, SHIFT_PX), y: times(direction.y, SHIFT_PX) };
   const layers: LayerMotion[] = [];
 

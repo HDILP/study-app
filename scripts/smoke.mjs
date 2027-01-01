@@ -271,7 +271,11 @@ function readStage() {
             ? "typos"
             : el.querySelector(".search-page")
               ? "search"
-              : "other";
+              : el.querySelector(".settings-page")
+                ? "settings"
+                : el.querySelector(".import-page")
+                  ? "import"
+                  : "other";
   const layers = [...document.querySelectorAll(".page-layer")].map((el) => {
     const style = getComputedStyle(el);
     const shifted = /translate3d\(([-\d.]+)px, ([-\d.]+)px/.exec(el.style.transform);
@@ -598,6 +602,136 @@ async function checkPerPageScroll(page) {
   );
 }
 
+/**
+ * 后退 / 前进：用真实的 history 遍历（page.goBack / page.goForward）验证，
+ * 走的是与推入同一套过渡；镜头移动时位移沿原路返回，镜头不动的路由对取历史方向。
+ */
+async function checkBackForward(page) {
+  const navIdx = () => page.evaluate(() => window.history.state?.navIdx ?? null);
+  const settle = async () => {
+    await advance(page, 600);
+    await waitForLayerCount(page, 1);
+  };
+
+  await openStage(page, "#/", ".start-page");
+  assert((await navIdx()) === 0, "直接打开的条目应补上序号 0");
+
+  // 推入：起始页 → 作品列表（镜头移动）
+  await navigateTo(page, "#/works", ".works-page");
+  assert((await navIdx()) === 1, "新推入的条目应补上递增的序号");
+  const forward = await page.evaluate(readStage);
+  assert(forward.layers.length === 2, "推入时两页应同时在场");
+  assert(
+    forward.layers[0].page === "start" && forward.layers[1].page === "works",
+    "推入时退场的是起始页、进场的是作品列表",
+  );
+  const forwardEntering = forward.layers[1];
+  assert(
+    Math.abs(Math.hypot(forwardEntering.x, forwardEntering.y) - 28) < 0.05,
+    "推入时进场页起点应距原位 28px",
+  );
+  // 去程的退场方向：起点时旧页还在原位，推进到最快的一帧再读
+  await advance(page, 97);
+  const forwardLeaving = (await page.evaluate(readStage)).layers[0];
+  assert(
+    forwardLeaving.x * forwardEntering.x < 0 && forwardLeaving.y * forwardEntering.y < 0,
+    "去程里旧页与新页朝相反方向滑",
+  );
+  await settle();
+
+  // 真实后退：沿原路返回
+  await page.goBack();
+  await page.waitForFunction(
+    () => document.querySelector(".page-layer-entering .start-page") !== null,
+    null,
+    POLL,
+  );
+  let stage = await page.evaluate(readStage);
+  assert(stage.layers.length === 2, "后退时两页应同时在场");
+  assert(
+    stage.layers[0].page === "works" && stage.layers[1].page === "start",
+    "后退时退场的是刚离开的作品列表、进场的是起始页",
+  );
+  assert(
+    Math.abs(stage.layers[1].x + forwardEntering.x) < 0.05 &&
+      Math.abs(stage.layers[1].y + forwardEntering.y) < 0.05,
+    `后退的位移应与去程正好相反：去程 (${forwardEntering.x}, ${forwardEntering.y})，回程 (${stage.layers[1].x}, ${stage.layers[1].y})`,
+  );
+  assert((await navIdx()) === 0, "后退应回到序号 0 的条目");
+  await advance(page, 97);
+  stage = await page.evaluate(readStage);
+  assert(
+    stage.layers[0].x * forwardLeaving.x < 0 && stage.layers[0].y * forwardLeaving.y < 0,
+    "后退时旧页应朝去程的反方向滑出",
+  );
+  assert(stage.layers[0].filter.includes("page-transition-blur-leaving"), "后退也应带动态模糊");
+  await settle();
+
+  // 真实前进（遍历历史）：与推入时同向
+  await page.goForward();
+  await page.waitForFunction(
+    () => document.querySelector(".page-layer-entering .works-page") !== null,
+    null,
+    POLL,
+  );
+  stage = await page.evaluate(readStage);
+  assert(stage.layers.length === 2, "前进时两页应同时在场");
+  assert(
+    Math.abs(stage.layers[1].x - forwardEntering.x) < 0.05 &&
+      Math.abs(stage.layers[1].y - forwardEntering.y) < 0.05,
+    "前进的位移应与推入时相同（镜头移动的路由对不因历史方向翻转）",
+  );
+  assert((await navIdx()) === 1, "前进应回到序号 1 的条目");
+  await settle();
+
+  // 镜头不动的路由对：设置 ↔ 导入导出，取历史方向
+  await navigateTo(page, "#/settings", ".settings-page");
+  await settle();
+  await navigateTo(page, "#/import", ".import-page");
+  stage = await page.evaluate(readStage);
+  assert(
+    stage.layers.length === 2 &&
+      stage.layers[0].page === "settings" &&
+      stage.layers[1].page === "import",
+    "设置 ↔ 导入导出也应两页同时在场",
+  );
+  assert(
+    Math.abs(stage.layers[1].x - 28) < 0.05 && stage.layers[1].y === 0,
+    `镜头不动 + 前进：进场页应从右侧 28px 处滑入，实际 (${stage.layers[1].x}, ${stage.layers[1].y})`,
+  );
+  await advance(page, 97);
+  stage = await page.evaluate(readStage);
+  assert(stage.layers[0].x < 0 && stage.layers[0].y === 0, "镜头不动 + 前进：旧页应向左滑出");
+  assert(
+    (await page.locator('.scene-root[data-state="settings"]').count()) === 1,
+    "设置与导入导出同属一个场景状态，镜头不动",
+  );
+  await settle();
+
+  await page.goBack();
+  await page.waitForFunction(
+    () => document.querySelector(".page-layer-entering .settings-page") !== null,
+    null,
+    POLL,
+  );
+  stage = await page.evaluate(readStage);
+  assert(
+    stage.layers.length === 2 &&
+      stage.layers[0].page === "import" &&
+      stage.layers[1].page === "settings",
+    "后退到设置页时也应两页同时在场",
+  );
+  assert(
+    Math.abs(stage.layers[1].x + 28) < 0.05 && stage.layers[1].y === 0,
+    `镜头不动 + 后退：进场页应从左侧 28px 处滑入，实际 (${stage.layers[1].x}, ${stage.layers[1].y})`,
+  );
+  await advance(page, 97);
+  stage = await page.evaluate(readStage);
+  assert(stage.layers[0].x > 0 && stage.layers[0].y === 0, "镜头不动 + 后退：旧页应向右滑出");
+  await settle();
+  assertSettled(await page.evaluate(readStage), "settings");
+}
+
 /** 减少动态效果：瞬时切换，不加位移与模糊。 */
 async function checkReducedMotion(page) {
   await openStage(page, "#/", ".start-page");
@@ -630,6 +764,35 @@ async function openPage(browser, { noWebGL = false, reducedMotion = false, manua
   page.on("pageerror", (error) => consoleErrors.push(`pageerror: ${error.message}`));
   return { context, page, consoleErrors };
 }
+
+// 页面过渡：时间手动推进，只断言计算样式与动画列表
+const TRANSITION_MODES = [
+  {
+    mode: "webgl",
+    noWebGL: false,
+    checks: [
+      { name: "切页过渡", run: (page) => checkTransition(page, true) },
+      { name: "每页滚动盒子", run: checkPerPageScroll },
+    ],
+  },
+  {
+    mode: "no-webgl",
+    noWebGL: true,
+    checks: [{ name: "切页过渡", run: (page) => checkTransition(page, false) }],
+  },
+  {
+    mode: "reduced-motion",
+    noWebGL: false,
+    reducedMotion: true,
+    checks: [{ name: "减少动态效果", run: checkReducedMotion }],
+  },
+  // 后退 / 前进要干净的历史栈：单独一个上下文
+  {
+    mode: "history",
+    noWebGL: false,
+    checks: [{ name: "后退 / 前进", run: checkBackForward }],
+  },
+];
 
 let baseUrl = "";
 let server;
@@ -664,25 +827,7 @@ try {
     await context.close();
   }
 
-  // 页面过渡：时间手动推进，只断言计算样式与动画列表
-  const transitions = [
-    {
-      mode: "webgl",
-      noWebGL: false,
-      checks: [
-        { name: "切页过渡", run: (page) => checkTransition(page, true) },
-        { name: "每页滚动盒子", run: checkPerPageScroll },
-      ],
-    },
-    { mode: "no-webgl", noWebGL: true, checks: [{ name: "切页过渡", run: (page) => checkTransition(page, false) }] },
-    {
-      mode: "reduced-motion",
-      noWebGL: false,
-      reducedMotion: true,
-      checks: [{ name: "减少动态效果", run: checkReducedMotion }],
-    },
-  ];
-  for (const transition of transitions) {
+  for (const transition of TRANSITION_MODES) {
     const { context, page, consoleErrors } = await openPage(browser, {
       noWebGL: transition.noWebGL,
       reducedMotion: transition.reducedMotion === true,
@@ -717,4 +862,10 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log(`\n冒烟通过：${ROUTES.length} 条路由 × 2 种模式，页面过渡 4 项检查，控制台无错。`);
+const transitionChecks = TRANSITION_MODES.reduce(
+  (total, transition) => total + transition.checks.length,
+  0,
+);
+console.log(
+  `\n冒烟通过：${ROUTES.length} 条路由 × 2 种模式，页面过渡 ${transitionChecks} 项检查，控制台无错。`,
+);

@@ -8,6 +8,7 @@ import {
   type LayerMotion,
   type LayerSnapshot,
 } from "../src/transition/layers";
+import type { NavDirection } from "../src/transition/navDirection";
 
 const START: Route = { kind: "start" };
 const WORKS: Route = { kind: "works" };
@@ -26,8 +27,14 @@ function resting(key: string, route: Route, id = 1, scrollTop = 0): LayerSnapsho
   return { id, key, route, visual: REST, scrollTop };
 }
 
-function plan(from: readonly LayerSnapshot[], key: string, route: Route, reducedMotion = false) {
-  return planLayers(from, { key, route }, { reducedMotion });
+function plan(
+  from: readonly LayerSnapshot[],
+  key: string,
+  route: Route,
+  reducedMotion = false,
+  navDirection: NavDirection = "forward",
+) {
+  return planLayers(from, { key, route }, { reducedMotion, navDirection });
 }
 
 /** 把一组图层在「过渡开始后 elapsed 毫秒」时的画面状态做成快照，供下一次切页使用。 */
@@ -82,16 +89,22 @@ describe("层状态机：切页", () => {
     expect(leaving!.to.x * (b[0] - a[0]) + leaving!.to.y * (b[1] - a[1])).toBeLessThan(0);
   });
 
-  it("镜头不动的路由对（设置 ↔ 导入导出）只交叉淡化，不位移", () => {
-    const { layers } = plan([resting("#/settings", SETTINGS)], "#/import", IMPORT);
-    const [leaving, entering] = layers;
-    expect(leaving?.to).toEqual({ x: 0, y: 0, opacity: 0 });
-    expect(entering?.from).toEqual({ x: 0, y: 0, opacity: 0 });
+  it("镜头不动的路由对（设置 ↔ 导入导出）改用历史方向：前进向左、后退向右", () => {
+    const forward = plan([resting("#/settings", SETTINGS)], "#/import", IMPORT, false, "forward");
+    const [leaving, entering] = forward.layers;
+    // 前进：旧页向左滑出 28px，新页从右侧 28px 处滑入
+    expect(leaving?.to).toEqual({ x: -SHIFT, y: 0, opacity: 0 });
+    expect(entering?.from).toEqual({ x: SHIFT, y: 0, opacity: 0 });
     const mid = layerFrame(leaving!, 250).visual;
-    expect(mid.x).toBe(0);
+    expect(mid.x).toBeLessThan(0);
     expect(mid.y).toBe(0);
     // 时间过半时进度已是 0.8679：旧页只剩 13% 不透明度
     expect(mid.opacity).toBeCloseTo(1 - 0.8679, 4);
+
+    const back = plan([resting("#/import", IMPORT)], "#/settings", SETTINGS, false, "back");
+    // 后退：旧页向右滑出，新页从左侧滑入
+    expect(back.layers[0]?.to).toEqual({ x: SHIFT, y: 0, opacity: 0 });
+    expect(back.layers[1]?.from).toEqual({ x: -SHIFT, y: 0, opacity: 0 });
   });
 
   it("位移与透明度单向变化，不回弹；结束后两页各归其位", () => {
@@ -206,6 +219,45 @@ describe("层状态机：打断", () => {
     const second = plan(freeze(first.layers, 200), "#/", START);
     expect(second.layers.map((layer) => layer.key)).toEqual(["#/", "#/works", "#/"]);
     expect(new Set(second.layers.map((layer) => layer.id)).size).toBe(3);
+  });
+});
+
+describe("层状态机：后退 / 前进", () => {
+  it("后退沿原路返回：位移与去程正好相反，大小不变", () => {
+    const there = plan([resting("#/", START)], "#/works", WORKS);
+    const back = plan([resting("#/works", WORKS)], "#/", START);
+    const [leavingThere, enteringThere] = there.layers;
+    const [leavingBack, enteringBack] = back.layers;
+    expect(back.animated).toBe(true);
+    expect(leavingBack?.to.x).toBeCloseTo(-leavingThere!.to.x, 10);
+    expect(leavingBack?.to.y).toBeCloseTo(-leavingThere!.to.y, 10);
+    expect(enteringBack?.from.x).toBeCloseTo(-enteringThere!.from.x, 10);
+    expect(enteringBack?.from.y).toBeCloseTo(-enteringThere!.from.y, 10);
+    expect(shift(leavingBack!.to)).toBeCloseTo(SHIFT, 10);
+    expect(shift(enteringBack!.from)).toBeCloseTo(SHIFT, 10);
+  });
+
+  it("镜头移动的路由对不因历史方向翻转：前进与后退算出的位移相同", () => {
+    for (const navDirection of ["forward", "back"] as const) {
+      const result = plan([resting("#/works", WORKS)], "#/", START, false, navDirection);
+      expect(result.layers[0]?.to).toEqual(
+        plan([resting("#/works", WORKS)], "#/", START).layers[0]?.to,
+      );
+    }
+  });
+
+  it("后退与前进走同一套过渡：层数、角色、时长与去程一致", () => {
+    const there = plan([resting("#/", START)], "#/works", WORKS);
+    const back = plan([resting("#/works", WORKS)], "#/", START, false, "back");
+    expect(back.layers.map((layer) => layer.role)).toEqual(["leaving", "entering"]);
+    expect(back.layers.map((layer) => layer.durationMs)).toEqual(
+      there.layers.map((layer) => layer.durationMs),
+    );
+    expect(back.layers.map((layer) => layer.key)).toEqual(["#/works", "#/"]);
+    // 速度沿位移方向：后退的退场页朝「回来的方向」滑出
+    const leaving = back.layers[0]!;
+    const mid = layerFrame(leaving, 0.194 * MS).velocity;
+    expect(mid.x * leaving.to.x + mid.y * leaving.to.y).toBeGreaterThan(0);
   });
 });
 
