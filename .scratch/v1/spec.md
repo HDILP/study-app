@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done（15 个工单全部实现并合入 `v1`；`main` 与 `v1` 是已发布历史，勿再改动）
 
 # 复习应用 v1
 
@@ -120,7 +120,7 @@ Status: ready-for-agent
 
 ### 客户端
 
-- 现代端只写一套 Web UI，用 Capacitor 打包 Android、用 Tauri 打包 Windows，网页版部署在 Vercel（见 ADR-0006、ADR-0009）。
+- 现代端只写一套 Web UI，用 Capacitor 打包 Android、用 Tauri 打包 Windows，网页版最终部署在托管站点（见 ADR-0006、ADR-0012；ADR-0009 的 Vercel 方案未采用）。
 - legacy 端是手写的原生 Android 应用，目标是 Android 4.4，最后实现（见 ADR-0007）。
 - legacy 端不实现调度器，只用固定规则推进到期日让队列流动，并导出复习记录；现代端导入后从复习记录重放调度器，以现代端为准（见 ADR-0005）。
 - 不做 Apple 生态。
@@ -153,6 +153,6 @@ Status: ready-for-agent
 
 - 内容版权基线：古诗文原文取公版或 MIT 许可的来源；注释和白话翻译必须是自己写的或获得授权的，才能进入公开分发。教材词表和教辅注释受著作权保护。
 - legacy 端跑在冻结的工具链上：数据库只能用 SQLite 3.7.11 支持的语法子集，没有现代的 AndroidX、Compose 和后台调度组件，应用只能侧载安装。越晚开始做越贵。
-- legacy 端若要连接网络同步，客户端必须内置信任库，因为 Vercel 默认签发的证书不被 Android 4.4 信任。
+- legacy 端若要连接网络同步，客户端必须自带信任库：托管站点与 Vercel 默认签发的证书都不在 Android 4.4 的系统信任库里（当前托管站点由私有 CA 签发）。legacy 端目前不联网，学习状态靠手动导出导入，所以这条只是约束记录。
 - 部署在境外，国内可达性不保证。
 - 内容包的许可要等学习者找到合适的资料之后才能定。

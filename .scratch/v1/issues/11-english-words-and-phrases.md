@@ -4,7 +4,7 @@
 
 **Blocked by:** 04 内容包创作格式与转换脚本
 
-**Status:** ready-for-agent
+**Status:** done（已实现并合入 `v1`，分支 `ticket/11-english-vocab`）
 
 - [x] 单词和短语各自是独立的复习单元
 - [x] 复习时以中文释义作为提示，英文内容整词挖空

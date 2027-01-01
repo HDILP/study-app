@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 项目骨架与逐篇推进
 
-**Status:** ready-for-agent
+**Status:** done（已实现并合入 `v1`，分支 `ticket/02-scheduler`）
 
 - [x] 每个复习单元都有调度器算出的到期时间，队列按到期时间选出今天该复习的复习单元
 - [x] 评分按固定映射进入调度器：记得到 Good，不记得和答错到 Again

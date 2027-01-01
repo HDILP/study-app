@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 导出与导入学习状态
 
-**Status:** ready-for-agent
+**Status:** done（已实现并合入 `v1`，分支 `ticket/06-merge-clock`）
 
 - [x] 导入时合并两边的复习记录，按复习单元和时间排序
 - [x] 同一复习单元同一天的多次评分只保留最后一次

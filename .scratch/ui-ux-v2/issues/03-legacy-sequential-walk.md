@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 legacy：位置导入导出保真
 
-**Status:** done（`ticket/03-legacy-sequential-walk`）
+**Status:** done（`ticket/03-legacy-sequential-walk`，已合入 `v2`）
 
 - [x] 旧手机能按作品顺序逐个复习单元推进，顺序与现代端一致
 - [x] 提示规则与现代端对齐：每第 3 次复习改用译文作提示

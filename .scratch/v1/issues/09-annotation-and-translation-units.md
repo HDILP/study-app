@@ -4,7 +4,7 @@
 
 **Blocked by:** 04 内容包创作格式与转换脚本
 
-**Status:** ready-for-agent
+**Status:** done（已实现并合入 `v1`，分支 `ticket/09-annotation-translation`）
 
 - [x] 一条注释是一个独立的复习单元，被注释的字词作为提示
 - [x] 一句的翻译可以作为一个提示参与轮换，也可以作为独立的复习单元

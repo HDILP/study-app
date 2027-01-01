@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 项目骨架与逐篇推进
 
-**Status:** ready-for-agent
+**Status:** done（已实现并合入 `v1`，分支 `ticket/04-authoring-formats`）
 
 - [x] Markdown 创作格式支持 frontmatter 和行首锚点，注释与翻译通过锚点关联到句子
 - [x] CSV 创作格式支持词表条目

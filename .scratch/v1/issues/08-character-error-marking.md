@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 调度器接管到期复习
 
-**Status:** ready-for-agent
+**Status:** done（已实现并合入 `v1`，分支 `ticket/08-character-errors`）
 
 - [x] 答错后进入答案视图，可以手动标记句子里写错的字
 - [x] 被标记的字成为独立的复习单元，关联到原句和字符位置，并进入调度

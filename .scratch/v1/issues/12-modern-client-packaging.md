@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 项目骨架与逐篇推进
 
-**Status:** ready-for-human
+**Status:** done（已实现并合入 `v1`，分支 `ticket/12-modern-packaging`；真机安装与逐篇推进交互未验收，见下方评论）
 
 - [ ] 同一套 Web UI 打包成 Windows 桌面应用，能完成逐篇推进的完整流程
 - [ ] 同一套 Web UI 打包成安卓应用，能完成逐篇推进的完整流程

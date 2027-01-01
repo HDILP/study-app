@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 项目骨架与逐篇推进
 
-**Status:** ready-for-agent
+**Status:** done（已实现并合入 `v1`，分支 `ticket/03-state-export-import`）
 
 - [x] 导出的文件包含全部复习记录和内容包版本信息
 - [x] 在另一台设备上导入后，学习状态与导出时一致，队列相同

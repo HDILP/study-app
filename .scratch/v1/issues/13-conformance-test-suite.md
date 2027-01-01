@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 调度器接管到期复习、04 内容包创作格式与转换脚本、06 多设备合并与时钟校验
 
-**Status:** ready-for-agent
+**Status:** done（已实现并合入 `v1`，分支 `ticket/13-conformance`）
 
 - [x] 套件覆盖内容包运行时 JSON 格式、学习状态导出格式、复习记录格式
 - [x] 套件覆盖评分映射和到期判断语义

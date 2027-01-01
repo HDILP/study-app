@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** done（`ticket/05-global-scene-layer`）
+**Status:** done（`ticket/05-global-scene-layer`，已合入 `v2`）
 
 - [x] 一张画布贯穿所有页面；切页时场景参数缓动补间，内容层随镜头位移与缩放（内容层位移与缩放已被取代：位移与模糊改由页面过渡接管，见 ADR-0013）
 - [x] 场景参数可按页面切换：起始页最盛、复习页最暗、揭示答案时亮一下、错字偏暖

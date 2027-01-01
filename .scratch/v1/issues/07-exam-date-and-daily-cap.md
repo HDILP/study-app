@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 调度器接管到期复习
 
-**Status:** ready-for-agent
+**Status:** done（已实现并合入 `v1`，分支 `ticket/07-exam-daily-cap`）
 
 - [x] 设定考试日期后，临近考试时目标留存率上调，考试结束后回落
 - [x] 界面显示距离考试还有多少天和当前积压量

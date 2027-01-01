@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done（已实现并合入 `main`）
 
 - [x] 应用能导入一个运行时 JSON 格式的最小内容包，并按作品列出其中的句子
 - [x] 逐篇推进时每句显示上一句原文作为提示（首句显示标题和作者），当前句整句挖空

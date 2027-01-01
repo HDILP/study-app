@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 legacy：逐篇推进与从位置继续
 
-**Status:** done（`ticket/04-legacy-main-screen`）
+**Status:** done（`ticket/04-legacy-main-screen`，已合入 `v2`）
 
 - [x] 主界面有独立的逐篇推进入口，能看到每篇作品上次推进到哪
 - [x] 导入导出等低频操作与复习入口分层

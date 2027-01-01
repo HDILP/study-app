@@ -4,7 +4,7 @@
 
 **Blocked by:** 04 内容包创作格式与转换脚本
 
-**Status:** ready-for-agent
+**Status:** done（已实现并合入 `v1`，分支 `ticket/10-scope-filter`）
 
 - [x] 可以按教材和单元多选，队列只包含选中的复习单元
 - [x] 筛选不影响学习状态，未选中的复习单元保留原有进度

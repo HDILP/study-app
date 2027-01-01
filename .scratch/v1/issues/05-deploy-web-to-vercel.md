@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 项目骨架与逐篇推进
 
-**Status:** ready-for-human
+**Status:** wontfix（Vercel 方案未采用，网页版改用托管站点，见 ADR-0012；代码部分已随 `ticket/05-web-persistence-deploy` 合入）
 
 - [ ] 网页版部署在 Vercel 并绑定自有域名
 - [x] 应用在浏览器里能完成逐篇推进的完整流程

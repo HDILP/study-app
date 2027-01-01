@@ -4,7 +4,7 @@
 
 **Blocked by:** 14 legacy 端：导入导出与项目骨架
 
-**Status:** ready-for-human
+**Status:** done（已实现并合入 `v1`，分支 `ticket/15-legacy-review`；真机交互未验证，见下方评论）
 
 - [ ] 旧手机能按到期时间选出今天该复习的复习单元并呈现挖空自评
 - [x] 旧手机用固定规则推进到期日让队列流动，不实现调度器

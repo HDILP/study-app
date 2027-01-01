@@ -4,7 +4,7 @@
 
 **Blocked by:** 06 多设备合并与时钟校验、13 一致性测试套件
 
-**Status:** ready-for-human
+**Status:** done（已实现并合入 `v1`，分支 `ticket/14-legacy-skeleton`；Android 4.4 真机安装与实机安装未验证，见下方评论）
 
 - [ ] 原生 Android 应用能在 Android 4.4 上安装运行
 - [x] 能导入主设备导出的文件，读出内容包和复习记录
