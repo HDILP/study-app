@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 计划的数据形状与进度算法、02 计划页
 
-**Status:** ready-for-agent
+**Status:** done（`ticket/03-start-page-today`，已合入 `v2`）
 
 - [ ] 今日卡同时显示到期数与推进数，到期为 0 也显示
 - [ ] 没设期限时今日卡只显示剩余，不显示每日配额
