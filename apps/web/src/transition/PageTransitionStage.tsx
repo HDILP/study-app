@@ -6,6 +6,7 @@ import {
   isLayerDone,
   layerFrame,
   planLayers,
+  type LayerFrame,
   type LayerMotion,
   type LayerPlan,
   type LayerSnapshot,
@@ -114,8 +115,8 @@ export function PageTransitionStage({
   /** 各层最近一帧写进 DOM 的视觉值：打断时从它接着走 */
   const visualsRef = useRef(new Map<number, LayerVisual>());
   const rafRef = useRef(0);
-  const startedAtRef = useRef(0);
-  const [planned, setPlanned] = useState(() => ({ key: routeKey, reducedMotion }));
+  /** 当前这组图层是为哪个路由、哪种动态效果设置的 */
+  const [plannedFor, setPlannedFor] = useState(() => ({ key: routeKey, reducedMotion }));
   const pendingRef = useRef<Pending | null>(null);
   const frozenScrollRef = useRef(0);
   const leavingBlurRef = useRef<SVGFEGaussianBlurElement | null>(null);
@@ -132,9 +133,9 @@ export function PageTransitionStage({
 
   // 路由变化，或减少动态效果中途打开：在渲染期就换图层（不等 passive effect），
   // 否则被打断的页会从零重播。减少动态效果下只留新页在原位，提交时把半途的位移与滤镜收干净。
-  const routeChanged = planned.key !== routeKey;
-  if (routeChanged || planned.reducedMotion !== reducedMotion) {
-    setPlanned({ key: routeKey, reducedMotion });
+  const routeChanged = plannedFor.key !== routeKey;
+  if (routeChanged || plannedFor.reducedMotion !== reducedMotion) {
+    setPlannedFor({ key: routeKey, reducedMotion });
     const snapshots = layersRef.current.map((layer) =>
       snapshotOf(layer, visualsRef.current.get(layer.id) ?? REST),
     );
@@ -159,15 +160,13 @@ export function PageTransitionStage({
     if (!plan.animated) return;
 
     const entering = plan.layers[plan.layers.length - 1];
-    const enteringEl = entering === undefined ? undefined : elementsRef.current.get(entering.id);
-    if (entering === undefined || enteringEl === undefined) {
+    if (entering === undefined || elementsRef.current.get(entering.id) === undefined) {
       // 找不到图层（例如连续两次切页挤进同一次提交）：直接落到新页，不留半途状态
-      setLayers((prev) => prev.filter((layer) => layer.id === entering?.id));
+      setLayers((prev) => (prev === plan.layers ? plan.layers.slice(-1) : prev));
       return;
     }
 
     const startedAt = performance.now();
-    startedAtRef.current = startedAt;
     // 场景镜头与页面图层共用这条时间线：同一次提交里盖章，同一个进度函数
     const timeline = transitionRef.current;
     if (timeline !== null) timeline.startedAt = startedAt;
@@ -179,10 +178,18 @@ export function PageTransitionStage({
       leavingScroller.style.transform = `translateY(${-frozenScrollRef.current}px)`;
     }
 
+    // 快速淡出的页只改透明度、不位移，不挂模糊
     const blurOf = (layer: LayerMotion) =>
       layer.role === "leaving"
         ? { fe: leavingBlurRef.current, id: LEAVING_FILTER_ID }
-        : { fe: enteringBlurRef.current, id: ENTERING_FILTER_ID };
+        : layer.role === "entering"
+          ? { fe: enteringBlurRef.current, id: ENTERING_FILTER_ID }
+          : { fe: null, id: "" };
+    const applyFrame = (layer: LayerMotion, el: HTMLElement, frame: LayerFrame) => {
+      applyVisual(el, frame.visual);
+      const blur = blurOf(layer);
+      applyBlur(el, blur.fe, blur.id, frame.velocity);
+    };
 
     for (const layer of plan.layers) {
       const el = elementsRef.current.get(layer.id);
@@ -191,10 +198,8 @@ export function PageTransitionStage({
       // 各层隔离成合成层：滤镜只重绘这几层，不牵连整页；过渡结束就摘掉
       el.style.willChange = "transform, opacity, filter";
       const frame = layerFrame(layer, 0);
-      applyVisual(el, frame.visual);
+      applyFrame(layer, el, frame);
       visualsRef.current.set(layer.id, frame.visual);
-      const blur = blurOf(layer);
-      applyBlur(el, blur.fe, blur.id, frame.velocity);
     }
 
     const tick = (now: number) => {
@@ -205,9 +210,7 @@ export function PageTransitionStage({
         const el = elementsRef.current.get(layer.id);
         if (el === undefined) continue;
         const frame = layerFrame(layer, elapsed);
-        applyVisual(el, frame.visual);
-        const blur = blurOf(layer);
-        applyBlur(el, blur.fe, blur.id, frame.velocity);
+        applyFrame(layer, el, frame);
         visualsRef.current.set(layer.id, frame.visual);
         if (!isLayerDone(layer, elapsed)) done = false;
       }
@@ -218,7 +221,8 @@ export function PageTransitionStage({
           if (el !== undefined) clearLayerEffects(el);
         }
         visualsRef.current.clear();
-        setLayers((prev) => prev.filter((layer) => layer.id === entering.id));
+        // 只有这次过渡的图层还在场时才收尾：被更新的过渡取代后，这条迟到的更新不能再动新图层
+        setLayers((prev) => (prev === plan.layers ? prev.filter((layer) => layer.id === entering.id) : prev));
         return;
       }
       rafRef.current = requestAnimationFrame(tick);

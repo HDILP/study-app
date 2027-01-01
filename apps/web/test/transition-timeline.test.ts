@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { curveProgress } from "../src/transition/curve";
 import { createTimeline, timeFraction } from "../src/transition/timeline";
 
 describe("共享时间线", () => {
@@ -19,7 +18,6 @@ describe("共享时间线", () => {
     const timeline = createTimeline(7);
     expect(timeline.id).toBe(7);
     expect(timeline.durationMs).toBe(500);
-    expect(timeline.progress).toBe(curveProgress);
     expect(timeline.progress(0.5)).toBeCloseTo(0.8679, 3);
   });
 });

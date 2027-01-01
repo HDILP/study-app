@@ -14,10 +14,10 @@ export interface LayerVisual {
 export const REST: LayerVisual = { x: 0, y: 0, opacity: 1 };
 
 /** 单向小位移（像素）：够看出方向，又不至于像整屏推移。 */
-export const SHIFT_PX = 28;
+const SHIFT_PX = 28;
 
 /** 更早的退场页快速淡出的时长（毫秒）：远短于整段过渡，连续切页时不会有一堆页面叠在屏幕上。 */
-export const FAST_FADE_MS = 160;
+const FAST_FADE_MS = 160;
 
 export type LayerRole = "entering" | "leaving" | "fading";
 

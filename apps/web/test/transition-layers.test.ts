@@ -133,10 +133,12 @@ describe("层状态机：切页", () => {
     const peak = layerFrame(leaving, 0.194 * MS).velocity;
     expect(Math.hypot(peak.x, peak.y)).toBeCloseTo((SHIFT * 4.091) / MS, 4);
     expect(peak.x * leaving.to.x + peak.y * leaving.to.y).toBeGreaterThan(0);
-    // 与帧率无关：同一时刻无论怎么分帧，取到的状态相同
-    const at = (elapsed: number) => layerFrame(leaving, elapsed).visual;
-    expect(at(123)).toEqual(at(123));
-    expect(at(123)).not.toEqual(at(124));
+    // 解析导数与差分商一致：速度是位移对时间的导数，不是帧间差
+    const h = 0.01;
+    const earlier = layerFrame(leaving, 97 - h).visual;
+    const later = layerFrame(leaving, 97 + h).visual;
+    expect((later.x - earlier.x) / (2 * h)).toBeCloseTo(peak.x, 2);
+    expect((later.y - earlier.y) / (2 * h)).toBeCloseTo(peak.y, 2);
   });
 });
 
