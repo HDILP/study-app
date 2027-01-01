@@ -20,8 +20,9 @@ import { SettingsPanel } from "./SettingsPanel";
 import { StartEmpty, StartPage } from "./StartPage";
 import { StateTransfer, type StateImportResult } from "./StateTransfer";
 import { WorksPage } from "./WorksPage";
-import { buildDueQueue, type VocabKindSelection } from "./dueQueue";
+import { buildDueQueue } from "./dueQueue";
 import type { RevealPoint } from "./dueReviewView";
+import { planWithUnits, planWithVocabKind, vocabKindForPlan } from "./planView";
 import { preparePackImport } from "./packImport";
 import { START_ROUTE, parseRoute, routeHref, routeScene, type Route } from "./route";
 import {
@@ -69,8 +70,6 @@ export default function App() {
   const [route, setRoute] = useState<Route>(() => parseRoute(readHash()));
   // 这次导航是前进还是后退：镜头不动的路由对（设置 ↔ 导入导出）据此决定位移方向
   const [navDirection, setNavDirection] = useState<NavDirection>("forward");
-  const [dueScopeUnits, setDueScopeUnits] = useState<string[]>([]);
-  const [vocabKind, setVocabKind] = useState<VocabKindSelection>("all");
   // 到期复习揭示答案时亮一下场景：seq 每次揭示自增，作为 SceneLayer 的 revealKey
   const [reviewReveal, setReviewReveal] = useState<{ seq: number; at: RevealPoint } | null>(null);
 
@@ -129,8 +128,15 @@ export default function App() {
   }, [routeKey]);
   const dueQueue = useMemo(() => {
     if (!pack) return null;
-    return buildDueQueue(pack, state, settings, dueScopeUnits, vocabKind, new Date());
-  }, [pack, state, settings, dueScopeUnits, vocabKind]);
+    return buildDueQueue(
+      pack,
+      state,
+      settings,
+      settings.plan.units,
+      vocabKindForPlan(settings.plan.unitKinds),
+      new Date(),
+    );
+  }, [pack, state, settings]);
   const startData = useMemo(
     () => (pack ? buildStartPageData(pack, state, settings, new Date()) : null),
     [pack, state, settings],
@@ -144,8 +150,6 @@ export default function App() {
         commitState(prepared.state);
       }
       setPack(prepared.pack);
-      setDueScopeUnits([]);
-      setVocabKind("all");
       navigate(START_ROUTE);
       return { ok: true };
     } catch (error) {
@@ -281,10 +285,10 @@ export default function App() {
                 state={state}
                 settings={settings}
                 queue={dueQueue}
-                selectedUnits={dueScopeUnits}
-                onSelectedUnitsChange={setDueScopeUnits}
-                vocabKind={vocabKind}
-                onVocabKindChange={setVocabKind}
+                selectedUnits={settings.plan.units}
+                onSelectedUnitsChange={(units) => handlePlanChange(planWithUnits(settings.plan, units))}
+                vocabKind={vocabKindForPlan(settings.plan.unitKinds)}
+                onVocabKindChange={(kind) => handlePlanChange(planWithVocabKind(settings.plan, kind))}
                 onRate={handleRate}
                 onToggleCharacterError={handleToggleCharacterError}
                 onReveal={handleReviewReveal}

@@ -1,13 +1,16 @@
 import {
   enumerateErrorUnits,
   findWork,
+  planProgress,
   resolveUnit,
   resolveWalkPositionIndex,
   sequentialItemsForWork,
   type ContentPack,
   type LearningState,
+  type PlanProgress,
 } from "@study-app/core";
 import { buildDueQueue } from "./dueQueue";
+import { vocabKindForPlan } from "./planView";
 import type { ResolvedStudySettings } from "./settings";
 
 /** 上次推进到的位置：哪篇作品、停在哪一句（缩到 12 字，与 legacy 一致）。 */
@@ -23,6 +26,8 @@ export interface StartPageData {
   readonly dueCount: number;
   readonly walk: StartWalkSummary | null;
   readonly errorCount: number;
+  /** 复习计划的进度；今日卡用它算「该推进几个 / 还剩几个」 */
+  readonly plan: PlanProgress;
 }
 
 const LABEL_MAX = 12;
@@ -69,12 +74,20 @@ export function buildStartPageData(
   settings: ResolvedStudySettings,
   now: Date = new Date(),
 ): StartPageData {
-  const dueQueue = buildDueQueue(pack, state, settings, [], "all", now);
+  const dueQueue = buildDueQueue(
+    pack,
+    state,
+    settings,
+    settings.plan.units,
+    vocabKindForPlan(settings.plan.unitKinds),
+    now,
+  );
   return {
     packName: pack.name,
     packVersion: pack.version,
     dueCount: dueQueue.items.length,
     walk: latestWalk(pack, state),
     errorCount: enumerateErrorUnits(pack, state).length,
+    plan: planProgress(pack, state, settings.plan, now),
   };
 }

@@ -242,6 +242,7 @@ describe("搜索：入口与定位展示", () => {
           dueCount: 0,
           walk: null,
           errorCount: 0,
+          plan: { total: 0, covered: 0, remaining: 0, daysLeft: null, perDay: null, overdue: false },
         },
       }),
     );

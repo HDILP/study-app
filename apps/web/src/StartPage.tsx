@@ -9,16 +9,34 @@ function walkDetail(walk: StartWalkSummary | null): string | null {
 /** 起始页：两扇等高门板，内容包名称版本与次级入口在门板之外。 */
 export function StartPage({ pack, data }: { pack: ContentPack; data: StartPageData }) {
   const detail = walkDetail(data.walk);
+  const paceValue = data.plan.perDay ?? data.plan.remaining;
+  const paceLabel = data.plan.perDay === null ? "还剩" : "该推进";
   return (
     <div className="start-page">
       <p className="start-pack">
         {pack.name} · v{pack.version}
       </p>
       <nav className="start-doors" aria-label="主页">
-        <a className="door" href="#/due">
-          <span className="door-title">到期复习</span>
-          <span className="door-count">{data.dueCount}</span>
-        </a>
+        <section className="door door-today" aria-label="今日">
+          <a className="today-plan" href="#/plan">
+            计划
+          </a>
+          <div className="today-stats">
+            <a className="today-stat" href="#/due">
+              <span className="today-value">{data.dueCount}</span>
+              <span className="today-label">到期</span>
+            </a>
+            <a className="today-stat" href="#/works">
+              <span className="today-value">{paceValue}</span>
+              <span className="today-label">{paceLabel}</span>
+            </a>
+          </div>
+          <p className="today-detail">
+            {data.plan.perDay === null
+              ? "未设期限"
+              : `计划还剩 ${data.plan.remaining} 个 · 共 ${data.plan.total} 个`}
+          </p>
+        </section>
         <a className="door" href="#/works">
           <span className="door-title">逐篇推进</span>
           {detail && <span className="door-detail">{detail}</span>}
