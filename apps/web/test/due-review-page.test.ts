@@ -9,10 +9,11 @@ import {
 } from "@study-app/core";
 import { DueReview } from "../src/DueReview";
 import { ReviewCard, chooseReviewRating } from "../src/ReviewCard";
-import { reviewSceneState, revealPoint, scopeSummaryText } from "../src/dueReviewView";
+import { reviewSceneState, revealPoint } from "../src/dueReviewView";
+import { planScopeText } from "../src/planView";
+import type { ResolvedReviewPlan } from "../src/settings";
 import { buildDueQueue } from "../src/dueQueue";
 import { DEFAULT_STUDY_SETTINGS, type ResolvedStudySettings } from "../src/settings";
-import type { VocabKindSelection } from "../src/dueQueue";
 
 const pack = importContentPack(
   JSON.stringify({
@@ -41,30 +42,30 @@ const pack = importContentPack(
 const UNIT = "chinese/bx1/u1/jing-ye-si/s1";
 const NOW = new Date("2026-01-01T00:00:00Z");
 
+const EMPTY_PLAN: ResolvedReviewPlan = { units: [], unitKinds: [], deadline: null };
+
 function dueQueue(
   settings: ResolvedStudySettings = DEFAULT_STUDY_SETTINGS,
-  selectedUnits: string[] = [],
-  vocabKind: VocabKindSelection = "all",
+  plan: ResolvedReviewPlan = EMPTY_PLAN,
 ): ReviewQueue & { mode: "due" } {
-  return buildDueQueue(pack, createEmptyState(), settings, selectedUnits, vocabKind, NOW);
+  return buildDueQueue(pack, createEmptyState(), settings, plan, NOW);
 }
 
 function renderDue(options: {
   queue?: ReviewQueue & { mode: "due" };
   settings?: ResolvedStudySettings;
-  selectedUnits?: string[];
-  vocabKind?: VocabKindSelection;
+  plan?: ResolvedReviewPlan;
 } = {}) {
   const settings = options.settings ?? DEFAULT_STUDY_SETTINGS;
-  const queue = options.queue ?? dueQueue(settings, options.selectedUnits ?? [], options.vocabKind ?? "all");
+  const plan = options.plan ?? EMPTY_PLAN;
+  const queue = options.queue ?? dueQueue(settings, plan);
   return renderToStaticMarkup(
     createElement(DueReview, {
       pack,
       state: createEmptyState(),
       settings,
       queue,
-      selectedUnits: options.selectedUnits ?? [],
-      vocabKind: options.vocabKind ?? "all",
+      plan,
       onRate: () => {},
       onToggleCharacterError: () => {},
     }),
@@ -93,14 +94,17 @@ describe("到期复习页：坐标与场景状态", () => {
   });
 });
 
-describe("范围抽屉摘要", () => {
-  it("范围与英语题型合成一句话", () => {
-    expect(scopeSummaryText(pack, [], "all")).toBe("全部");
-    expect(scopeSummaryText(pack, [], "word")).toBe("只复习单词");
-    expect(scopeSummaryText(pack, ["bx1/u1"], "all")).toBe("统编版必修上册 · 第一单元");
-    expect(scopeSummaryText(pack, ["bx1/u1"], "phrase")).toBe(
+describe("范围摘要", () => {
+  it("范围与题型合成一句话", () => {
+    expect(planScopeText(pack, EMPTY_PLAN)).toBe("全部");
+    expect(planScopeText(pack, { ...EMPTY_PLAN, unitKinds: ["word"] })).toBe("只复习单词");
+    expect(planScopeText(pack, { ...EMPTY_PLAN, units: ["bx1/u1"] })).toBe(
+      "统编版必修上册 · 第一单元",
+    );
+    expect(planScopeText(pack, { ...EMPTY_PLAN, units: ["bx1/u1"], unitKinds: ["phrase"] })).toBe(
       "统编版必修上册 · 第一单元 · 只复习短语",
     );
+    expect(planScopeText(pack, { ...EMPTY_PLAN, unitKinds: ["sentence"] })).toBe("只复习句子");
   });
 });
 
@@ -187,11 +191,11 @@ describe("到期复习页", () => {
   });
 
   it("范围摘要并进页头，点它去计划页，筛选跟着范围与英语题型走", () => {
-    const html = renderDue({ vocabKind: "word" });
+    const html = renderDue({ plan: { ...EMPTY_PLAN, unitKinds: ["word"] } });
     expect(html).not.toContain("<details");
     expect(html).toContain('href="#/plan"');
     expect(html).toContain("范围：只复习单词");
-    const scoped = renderDue({ selectedUnits: ["bx1/u1"] });
+    const scoped = renderDue({ plan: { ...EMPTY_PLAN, units: ["bx1/u1"] } });
     expect(scoped).toContain("范围：统编版必修上册 · 第一单元");
   });
 
@@ -201,7 +205,7 @@ describe("到期复习页", () => {
     expect(html).toContain("今天没有到期复习");
     expect(html).not.toContain("查看作品列表");
     expect(html).not.toContain("可以去");
-    const filtered = renderDue({ queue, selectedUnits: ["bx1/u1"] });
+    const filtered = renderDue({ queue, plan: { ...EMPTY_PLAN, units: ["bx1/u1"] } });
     expect(filtered).toContain("所选范围内没有到期复习");
   });
 });

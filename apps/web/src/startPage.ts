@@ -10,7 +10,6 @@ import {
   type PlanProgress,
 } from "@study-app/core";
 import { buildDueQueue } from "./dueQueue";
-import { vocabKindForPlan } from "./planView";
 import type { ResolvedStudySettings } from "./settings";
 
 /** 上次推进到的位置：哪篇作品、停在哪一句（缩到 12 字，与 legacy 一致）。 */
@@ -74,14 +73,7 @@ export function buildStartPageData(
   settings: ResolvedStudySettings,
   now: Date = new Date(),
 ): StartPageData {
-  const dueQueue = buildDueQueue(
-    pack,
-    state,
-    settings,
-    settings.plan.units,
-    vocabKindForPlan(settings.plan.unitKinds),
-    now,
-  );
+  const dueQueue = buildDueQueue(pack, state, settings, settings.plan, now);
   return {
     packName: pack.name,
     packVersion: pack.version,

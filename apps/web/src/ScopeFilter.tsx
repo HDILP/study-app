@@ -5,11 +5,11 @@ interface ScopeFilterProps {
   pack: ContentPack;
   selectedUnits: readonly string[];
   onChange: (units: string[]) => void;
-  /** 收进抽屉时隐藏自带的标题与范围说明，只保留「全部」与筛选组 */
-  compact?: boolean;
+  /** 范围摘要；缺省时按教材与单元自己拼一句 */
+  summary?: string;
 }
 
-export function ScopeFilter({ pack, selectedUnits, onChange, compact = false }: ScopeFilterProps) {
+export function ScopeFilter({ pack, selectedUnits, onChange, summary }: ScopeFilterProps) {
   const groups = groupUnitsByBook(pack);
   const selected = new Set(selectedUnits);
 
@@ -24,32 +24,20 @@ export function ScopeFilter({ pack, selectedUnits, onChange, compact = false }: 
   }
 
   return (
-    <section
-      className="scope-filter"
-      aria-labelledby={compact ? undefined : "scope-filter-title"}
-      aria-label={compact ? "复习范围" : undefined}
-    >
-      {compact ? (
-        <div className="scope-filter-actions">
-          <button type="button" className="button ghost small" onClick={() => onChange([])}>
-            全部
-          </button>
+    <section className="scope-filter" aria-labelledby="scope-filter-title">
+      <div className="scope-filter-header">
+        <div>
+          <p className="label" id="scope-filter-title">
+            复习范围
+          </p>
+          <p className="scope-summary" role="status">
+            当前范围：{summary ?? formatScopeSummary(pack, selectedUnits)}
+          </p>
         </div>
-      ) : (
-        <div className="scope-filter-header">
-          <div>
-            <p className="label" id="scope-filter-title">
-              复习范围
-            </p>
-            <p className="scope-summary" role="status">
-              当前范围：{formatScopeSummary(pack, selectedUnits)}
-            </p>
-          </div>
-          <button type="button" className="button ghost small" onClick={() => onChange([])}>
-            全部
-          </button>
-        </div>
-      )}
+        <button type="button" className="button ghost small" onClick={() => onChange([])}>
+          全部
+        </button>
+      </div>
 
       {groups.length > 0 && (
         <div className="scope-groups">

@@ -17,8 +17,8 @@ export {
   parseExamDateParts,
 } from "./examDate.ts";
 export type { ExamDateParts } from "./examDate.ts";
-export { planProgress, planReviewScope } from "./plan.ts";
-export type { PlanProgress } from "./plan.ts";
+export { normalizeReviewPlan, planProgress, planReviewScope } from "./plan.ts";
+export type { NormalizedReviewPlan, PlanProgress } from "./plan.ts";
 export {
   ReviewError,
   createEmptyState,

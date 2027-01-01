@@ -8,7 +8,7 @@ import {
   planWithDeadline,
   planWithUnits,
   planWithVocabKind,
-  vocabKindForPlan,
+  planVocabSelection,
 } from "../src/planView";
 import type { ResolvedReviewPlan } from "../src/settings";
 
@@ -53,11 +53,12 @@ const NOW = new Date("2026-03-10T09:00:00.000Z");
 const EMPTY_PLAN: ResolvedReviewPlan = { units: [], unitKinds: [], deadline: null };
 
 describe("计划视图", () => {
-  it("没设期限：只给进度与剩余，不给每日配额", () => {
+  it("没设期限：只给进度与剩余，不给每日推进量", () => {
     const view = buildPlanView(pack, createEmptyState(), EMPTY_PLAN, NOW);
     expect(view.summary).toBe("全部");
     expect(view.progressText).toBe("已过 0 / 共 2 · 还剩 2");
     expect(view.deadlineText).toBe("未设期限");
+    expect(view.progress.hasDeadline).toBe(false);
     expect(view.paceText).toBeNull();
   });
 
@@ -79,11 +80,11 @@ describe("计划视图", () => {
       { ...EMPTY_PLAN, deadline: "2026-03-08" },
       NOW,
     );
-    expect(view.deadlineText).toBe("期限已过（2026-03-08），还剩 2 个");
+    expect(view.deadlineText).toBe("期限已过，还剩 2 个");
     expect(view.paceText).toBe("每天该过 2 个");
   });
 
-  it("范围内都过了一遍：进度满，配额定为零", () => {
+  it("范围内都过了一遍：进度满，推进量定为零", () => {
     let state = createEmptyState();
     for (const unitId of [
       "chinese/bx1/u1/jing-ye-si/s1",
@@ -111,10 +112,10 @@ describe("计划视图", () => {
 
 describe("计划的编辑辅助", () => {
   it("题型选择三选一与计划里的题型互转", () => {
-    expect(vocabKindForPlan(["word"])).toBe("word");
-    expect(vocabKindForPlan(["phrase"])).toBe("phrase");
-    expect(vocabKindForPlan([])).toBe("all");
-    expect(vocabKindForPlan(["word", "phrase"])).toBe("all");
+    expect(planVocabSelection(["word"])).toBe("word");
+    expect(planVocabSelection(["phrase"])).toBe("phrase");
+    expect(planVocabSelection([])).toBe("all");
+    expect(planVocabSelection(["word", "phrase"])).toBe("all");
     expect(planWithVocabKind(EMPTY_PLAN, "phrase").unitKinds).toEqual(["phrase"]);
     expect(planWithVocabKind({ ...EMPTY_PLAN, unitKinds: ["word"] }, "all").unitKinds).toEqual([]);
   });

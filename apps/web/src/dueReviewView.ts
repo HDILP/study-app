@@ -1,6 +1,4 @@
 import type { ContentPack } from "@study-app/core";
-import type { VocabKindSelection } from "./dueQueue";
-import { formatScopeSummary } from "./scopeSelection";
 import type { SceneStateName } from "./scene/states";
 
 export interface ViewportSize {
@@ -37,17 +35,4 @@ export function revealPoint(rect: RectLike, viewport: ViewportSize): RevealPoint
 /** 复习页的场景状态：未揭示用最暗的 review，揭示答案时用 revealed 亮一下。 */
 export function reviewSceneState(revealed: boolean): SceneStateName {
   return revealed ? "revealed" : "review";
-}
-
-/** 范围抽屉上的一句话摘要：范围 + 英语题型。 */
-export function scopeSummaryText(
-  pack: ContentPack,
-  selectedUnits: readonly string[],
-  vocabKind: VocabKindSelection,
-): string {
-  const units = formatScopeSummary(pack, selectedUnits);
-  const vocab =
-    vocabKind === "word" ? "只复习单词" : vocabKind === "phrase" ? "只复习短语" : null;
-  if (vocab === null) return units;
-  return units === "全部" ? vocab : `${units} · ${vocab}`;
 }

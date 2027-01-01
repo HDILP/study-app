@@ -1,4 +1,4 @@
-import type { VocabKindSelection } from "./dueQueue";
+import type { VocabKindSelection } from "./planView";
 
 export type { VocabKindSelection };
 

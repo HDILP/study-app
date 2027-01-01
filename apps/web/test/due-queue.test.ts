@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createEmptyState, importContentPack } from "@study-app/core";
-import { buildDueQueue, dueScopeFor, unitKindsForVocabKind } from "../src/dueQueue";
-import { DEFAULT_STUDY_SETTINGS } from "../src/settings";
+import { createEmptyState, importContentPack, planProgress } from "@study-app/core";
+import { buildDueQueue } from "../src/dueQueue";
+import { DEFAULT_STUDY_SETTINGS, type ResolvedReviewPlan } from "../src/settings";
 
 const pack = importContentPack(
   JSON.stringify({
@@ -56,30 +56,59 @@ const S1 = "chinese/bx1/u1/jing-ye-si/s1";
 const W001 = "english/yybx1/u1/w001";
 const P001 = "english/yybx1/u1/p001";
 
-describe("到期队列范围与英语词性过滤", () => {
-  it("英语只复习单词/只复习短语时 unitKinds 只包含所选类型", () => {
-    expect(unitKindsForVocabKind("all")).toBeUndefined();
-    expect(unitKindsForVocabKind("word")).toEqual(["word"]);
-    expect(unitKindsForVocabKind("phrase")).toEqual(["phrase"]);
+const EMPTY_PLAN: ResolvedReviewPlan = { units: [], unitKinds: [], deadline: null };
+
+function plan(overrides: Partial<ResolvedReviewPlan>): ResolvedReviewPlan {
+  return { ...EMPTY_PLAN, ...overrides };
+}
+
+describe("到期队列按计划的范围与题型筛选", () => {
+  it("全部范围时中文与英语都在队列里", () => {
+    const queue = buildDueQueue(pack, createEmptyState(), DEFAULT_STUDY_SETTINGS, EMPTY_PLAN);
+    expect(queue.items.map((item) => item.unitId)).toEqual([S1, W001, P001]);
   });
 
-  it("只复习单词时不带中文与短语单元，只复习短语时不带中文与单词单元", () => {
-    const wordOnly = buildDueQueue(pack, createEmptyState(), DEFAULT_STUDY_SETTINGS, [], "word");
-    expect(wordOnly.items.map((item) => item.unitId)).toEqual([W001]);
+  it("只复习单词时不带中文与短语单元，只复习短语时反之", () => {
+    const words = buildDueQueue(
+      pack,
+      createEmptyState(),
+      DEFAULT_STUDY_SETTINGS,
+      plan({ unitKinds: ["word"] }),
+    );
+    expect(words.items.map((item) => item.unitId)).toEqual([W001]);
 
-    const phraseOnly = buildDueQueue(pack, createEmptyState(), DEFAULT_STUDY_SETTINGS, [], "phrase");
-    expect(phraseOnly.items.map((item) => item.unitId)).toEqual([P001]);
-
-    const all = buildDueQueue(pack, createEmptyState(), DEFAULT_STUDY_SETTINGS, [], "all");
-    expect(all.items.map((item) => item.unitId)).toEqual([S1, W001, P001]);
+    const phrases = buildDueQueue(
+      pack,
+      createEmptyState(),
+      DEFAULT_STUDY_SETTINGS,
+      plan({ unitKinds: ["phrase"] }),
+    );
+    expect(phrases.items.map((item) => item.unitId)).toEqual([P001]);
   });
 
-  it("教材单元选择转为 scope.units，并忽略已不存在的单元键", () => {
-    expect(dueScopeFor(pack, ["bx1/u1", "ghost/u9"], "all")).toEqual({ units: ["bx1/u1"] });
-    expect(dueScopeFor(pack, [], "all")).toBeUndefined();
-
-    const queue = buildDueQueue(pack, createEmptyState(), DEFAULT_STUDY_SETTINGS, ["bx1/u1"], "all");
+  it("题型子集不止单词/短语时也照原样筛，与计划进度的分母一致", () => {
+    const onlySentences = plan({ unitKinds: ["sentence"] });
+    const queue = buildDueQueue(pack, createEmptyState(), DEFAULT_STUDY_SETTINGS, onlySentences);
     expect(queue.items.map((item) => item.unitId)).toEqual([S1]);
+    expect(planProgress(pack, createEmptyState(), onlySentences).total).toBe(1);
+  });
+
+  it("教材单元选择转为队列范围，内容包里没有的单元键不贡献任何单元", () => {
+    const scoped = buildDueQueue(
+      pack,
+      createEmptyState(),
+      DEFAULT_STUDY_SETTINGS,
+      plan({ units: ["bx1/u1", "ghost/u9"] }),
+    );
+    expect(scoped.items.map((item) => item.unitId)).toEqual([S1]);
+
+    const unknownOnly = buildDueQueue(
+      pack,
+      createEmptyState(),
+      DEFAULT_STUDY_SETTINGS,
+      plan({ units: ["ghost/u9"] }),
+    );
+    expect(unknownOnly.items).toEqual([]);
   });
 
   it("传递每日上限与考试日期设置", () => {
@@ -87,9 +116,8 @@ describe("到期队列范围与英语词性过滤", () => {
     const queue = buildDueQueue(
       pack,
       createEmptyState(),
-      { examDate: "2026-06-01", dailyCap: 1, errorMarkingEnabled: true },
-      [],
-      "all",
+      { examDate: "2026-06-01", dailyCap: 1, errorMarkingEnabled: true, plan: EMPTY_PLAN },
+      EMPTY_PLAN,
       now,
     );
     expect(queue.daysUntilExam).toBe(0);

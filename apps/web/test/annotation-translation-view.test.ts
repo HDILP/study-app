@@ -9,6 +9,8 @@ import { buildDueQueue } from "../src/dueQueue";
 import { DEFAULT_STUDY_SETTINGS } from "../src/settings";
 import { WorksPage } from "../src/WorksPage";
 
+const EMPTY_PLAN = { units: [], unitKinds: [], deadline: null };
+
 function createPack() {
   return importContentPack(
     JSON.stringify({
@@ -125,17 +127,14 @@ describe("注释与翻译在 Web 视图中的展示", () => {
     const now = new Date();
     const state = recordReview(pack, createEmptyState(), S1, "remember", now);
 
-    const queue = buildDueQueue(pack, state, DEFAULT_STUDY_SETTINGS, [], "all", now);
+    const queue = buildDueQueue(pack, state, DEFAULT_STUDY_SETTINGS, EMPTY_PLAN, now);
     const html = renderToStaticMarkup(
       createElement(DueReview, {
         pack,
         state,
         settings: DEFAULT_STUDY_SETTINGS,
         queue,
-        selectedUnits: [],
-        onSelectedUnitsChange: () => {},
-        vocabKind: "all",
-        onVocabKindChange: () => {},
+        plan: EMPTY_PLAN,
         onRate: () => {},
         onToggleCharacterError: () => {},
         onOpenWorks: () => {},
@@ -155,17 +154,14 @@ describe("注释与翻译在 Web 视图中的展示", () => {
     state = recordReview(pack, state, S1_A1, "remember", now);
     state = recordReview(pack, state, S1_A2, "remember", now);
 
-    const queue = buildDueQueue(pack, state, DEFAULT_STUDY_SETTINGS, [], "all", now);
+    const queue = buildDueQueue(pack, state, DEFAULT_STUDY_SETTINGS, EMPTY_PLAN, now);
     const html = renderToStaticMarkup(
       createElement(DueReview, {
         pack,
         state,
         settings: DEFAULT_STUDY_SETTINGS,
         queue,
-        selectedUnits: [],
-        onSelectedUnitsChange: () => {},
-        vocabKind: "all",
-        onVocabKindChange: () => {},
+        plan: EMPTY_PLAN,
         onRate: () => {},
         onToggleCharacterError: () => {},
         onOpenWorks: () => {},

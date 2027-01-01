@@ -67,6 +67,7 @@ function createPack(): ContentPack {
   );
 }
 
+const EMPTY_PLAN = { units: [], unitKinds: [], deadline: null };
 const pack = createPack();
 const englishOnlyPack: ContentPack = {
   ...pack,
@@ -95,15 +96,14 @@ describe("Web 英语词表界面", () => {
 
   it("到期复习页在英语词表内容包中以中文释义提示、英文整词挖空，范围只留摘要", () => {
     const state = createEmptyState();
-    const queue = buildDueQueue(englishOnlyPack, state, DEFAULT_STUDY_SETTINGS, [], "all");
+    const queue = buildDueQueue(englishOnlyPack, state, DEFAULT_STUDY_SETTINGS, EMPTY_PLAN);
     const html = renderToStaticMarkup(
       createElement(DueReview, {
         pack: englishOnlyPack,
         state,
         settings: DEFAULT_STUDY_SETTINGS,
         queue,
-        selectedUnits: [],
-        vocabKind: "all",
+        plan: EMPTY_PLAN,
         onRate: () => {},
         onToggleCharacterError: () => {},
         onOpenWorks: () => {},
@@ -143,15 +143,14 @@ describe("Web 英语词表界面", () => {
 
   it("只有中文作品时到期复习页不显示英语筛选", () => {
     const state = createEmptyState();
-    const queue = buildDueQueue(chineseOnlyPack, state, DEFAULT_STUDY_SETTINGS, [], "all");
+    const queue = buildDueQueue(chineseOnlyPack, state, DEFAULT_STUDY_SETTINGS, EMPTY_PLAN);
     const html = renderToStaticMarkup(
       createElement(DueReview, {
         pack: chineseOnlyPack,
         state,
         settings: DEFAULT_STUDY_SETTINGS,
         queue,
-        selectedUnits: [],
-        vocabKind: "all",
+        plan: EMPTY_PLAN,
         onRate: () => {},
         onToggleCharacterError: () => {},
         onOpenWorks: () => {},
@@ -165,15 +164,14 @@ describe("Web 英语词表界面", () => {
 
   it("只复习单词时队列只含单词单元，不带中文单元与短语单元", () => {
     const state = createEmptyState();
-    const queue = buildDueQueue(pack, state, DEFAULT_STUDY_SETTINGS, [], "word");
+    const queue = buildDueQueue(pack, state, DEFAULT_STUDY_SETTINGS, { ...EMPTY_PLAN, unitKinds: ["word"] });
     const html = renderToStaticMarkup(
       createElement(DueReview, {
         pack,
         state,
         settings: DEFAULT_STUDY_SETTINGS,
         queue,
-        selectedUnits: [],
-        vocabKind: "word",
+        plan: { ...EMPTY_PLAN, unitKinds: ["word"] },
         onRate: () => {},
         onToggleCharacterError: () => {},
         onOpenWorks: () => {},

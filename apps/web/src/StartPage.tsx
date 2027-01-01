@@ -9,8 +9,8 @@ function walkDetail(walk: StartWalkSummary | null): string | null {
 /** 起始页：两扇等高门板，内容包名称版本与次级入口在门板之外。 */
 export function StartPage({ pack, data }: { pack: ContentPack; data: StartPageData }) {
   const detail = walkDetail(data.walk);
-  const paceValue = data.plan.perDay ?? data.plan.remaining;
-  const paceLabel = data.plan.perDay === null ? "还剩" : "该推进";
+  const paceValue = data.plan.hasDeadline ? (data.plan.perDay ?? 0) : data.plan.remaining;
+  const paceLabel = data.plan.hasDeadline ? "该推进" : "还剩";
   return (
     <div className="start-page">
       <p className="start-pack">
@@ -32,9 +32,9 @@ export function StartPage({ pack, data }: { pack: ContentPack; data: StartPageDa
             </a>
           </div>
           <p className="today-detail">
-            {data.plan.perDay === null
-              ? "未设期限"
-              : `计划还剩 ${data.plan.remaining} 个 · 共 ${data.plan.total} 个`}
+            {data.plan.hasDeadline
+              ? `计划还剩 ${data.plan.remaining} 个 · 共 ${data.plan.total} 个`
+              : "未设期限"}
           </p>
         </section>
         <a className="door" href="#/works">

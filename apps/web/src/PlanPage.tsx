@@ -7,7 +7,7 @@ import {
   planWithDeadline,
   planWithUnits,
   planWithVocabKind,
-  vocabKindForPlan,
+  planVocabSelection,
 } from "./planView";
 import { isValidExamDate, type ResolvedReviewPlan } from "./settings";
 
@@ -21,7 +21,7 @@ interface PlanPageProps {
 /** 复习计划：范围 + 期限 + 进度，改动即时生效。 */
 export function PlanPage({ pack, state, plan, onPlanChange }: PlanPageProps) {
   const view = buildPlanView(pack, state, plan);
-  const vocabKind = vocabKindForPlan(plan.unitKinds);
+  const vocabKind = planVocabSelection(plan.unitKinds);
   const hasEnglishVocabulary = pack.works.some((work) => isVocabularyWork(work));
   const [deadlineDraft, setDeadlineDraft] = useState(plan.deadline ?? "");
   const [deadlineError, setDeadlineError] = useState<string | null>(null);
@@ -95,6 +95,7 @@ export function PlanPage({ pack, state, plan, onPlanChange }: PlanPageProps) {
         <ScopeFilter
           pack={pack}
           selectedUnits={plan.units}
+          summary={view.summary}
           onChange={(units) => onPlanChange(planWithUnits(plan, units))}
         />
         {hasEnglishVocabulary && (

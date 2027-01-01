@@ -26,8 +26,7 @@ function toDate(value: string | Date, field = "时间"): Date {
 
 /** 距考试天数：examDate 按 UTC 零点解析，Math.ceil((exam - now)/天)；未设置返回 null；考完为负。 */
 export function daysUntilExam(now: string | Date, examDate?: string | null): number | null {
-  // 先按原有口径校验时间，再算日期差；-0 在 daysUntilDate 里归一化为 +0
-  toDate(now);
+  // -0 在 daysUntilDate 里归一化为 +0；时间戳非法时由它报「无效的时间」
   return daysUntilDate(now, examDate);
 }
 

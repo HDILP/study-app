@@ -22,7 +22,6 @@ import { StateTransfer, type StateImportResult } from "./StateTransfer";
 import { WorksPage } from "./WorksPage";
 import { buildDueQueue } from "./dueQueue";
 import type { RevealPoint } from "./dueReviewView";
-import { vocabKindForPlan } from "./planView";
 import { preparePackImport } from "./packImport";
 import { START_ROUTE, parseRoute, routeHref, routeScene, type Route } from "./route";
 import {
@@ -128,14 +127,7 @@ export default function App() {
   }, [routeKey]);
   const dueQueue = useMemo(() => {
     if (!pack) return null;
-    return buildDueQueue(
-      pack,
-      state,
-      settings,
-      settings.plan.units,
-      vocabKindForPlan(settings.plan.unitKinds),
-      new Date(),
-    );
+    return buildDueQueue(pack, state, settings, settings.plan, new Date());
   }, [pack, state, settings]);
   const startData = useMemo(
     () => (pack ? buildStartPageData(pack, state, settings, new Date()) : null),
@@ -285,8 +277,7 @@ export default function App() {
                 state={state}
                 settings={settings}
                 queue={dueQueue}
-                selectedUnits={settings.plan.units}
-                vocabKind={vocabKindForPlan(settings.plan.unitKinds)}
+                plan={settings.plan}
                 onRate={handleRate}
                 onToggleCharacterError={handleToggleCharacterError}
                 onReveal={handleReviewReveal}

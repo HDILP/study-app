@@ -2100,11 +2100,6 @@ a.plan-scope-link:focus-visible {
   text-decoration: underline;
 }
 
-.review-page .scope-filter-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 8px;
-}
 
 .review-page .scope-groups {
   gap: 12px;

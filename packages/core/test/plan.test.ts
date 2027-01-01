@@ -44,19 +44,20 @@ describe("复习范围映射到队列筛选", () => {
 });
 
 describe("复习计划的进度", () => {
-  it("未设期限：只给总数与剩余，不给每日配额", () => {
+  it("未设期限：只给总数与剩余，不给每日推进量", () => {
     const progress = planProgress(PACK, createEmptyState(), {}, NOW);
     expect(progress).toEqual({
       total: UNIT_COUNT,
       covered: 0,
       remaining: UNIT_COUNT,
+      hasDeadline: false,
       daysLeft: null,
       perDay: null,
       overdue: false,
     });
   });
 
-  it("有复习记录的单元算已过，每日配额按剩余除以剩余天数向上取整", () => {
+  it("有复习记录的单元算已过，每日推进量按剩余除以剩余天数向上取整", () => {
     const first = listUnits(PACK)[0]!;
     const state = recordReview(PACK, createEmptyState(), first.unitId, "remember", NOW);
     const progress = planProgress(PACK, state, { deadline: "2026-03-13" }, NOW);
@@ -72,7 +73,7 @@ describe("复习计划的进度", () => {
     expect(progress.perDay).toBe(UNIT_COUNT);
   });
 
-  it("剩余为零时配额为零，期限已过也不算逾期", () => {
+  it("剩余为零时推进量为零，期限已过也不算逾期", () => {
     const state = listUnits(PACK).reduce(
       (next, unit) => recordReview(PACK, next, unit.unitId, "remember", NOW),
       createEmptyState(),
@@ -81,7 +82,16 @@ describe("复习计划的进度", () => {
     expect(progress).toMatchObject({ covered: UNIT_COUNT, remaining: 0, perDay: 0, overdue: false });
   });
 
-  it("期限已过但仍有剩余：剩余天数为负、配额等于剩余、标记逾期", () => {
+  it("没设期限且范围里都过完：推进量为零但不显示成「有期限」", () => {
+    const state = listUnits(PACK).reduce(
+      (next, unit) => recordReview(PACK, next, unit.unitId, "remember", NOW),
+      createEmptyState(),
+    );
+    const progress = planProgress(PACK, state, {}, NOW);
+    expect(progress).toMatchObject({ hasDeadline: false, daysLeft: null, remaining: 0, perDay: 0 });
+  });
+
+  it("期限已过但仍有剩余：剩余天数为负、推进量等于剩余、标记逾期", () => {
     const progress = planProgress(PACK, createEmptyState(), { deadline: "2026-03-08" }, NOW);
     expect(progress.daysLeft).toBe(-2);
     expect(progress.perDay).toBe(UNIT_COUNT);

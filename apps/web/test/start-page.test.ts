@@ -80,12 +80,12 @@ describe("起始页数据", () => {
     expect(data.dueCount).toBe(1);
   });
 
-  it("计划没有期限时只给剩余，不给每日配额", () => {
+  it("计划没有期限时只给剩余，不给每日推进量", () => {
     const data = buildStartPageData(pack, createEmptyState(), DEFAULT_STUDY_SETTINGS, NOW);
     expect(data.plan).toMatchObject({ total: 3, remaining: 3, perDay: null, daysLeft: null });
   });
 
-  it("设了期限后今日卡按剩余天数算每日配额", () => {
+  it("设了期限后今日卡按剩余天数算每日推进量", () => {
     const data = buildStartPageData(
       pack,
       createEmptyState(),
