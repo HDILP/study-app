@@ -1,5 +1,5 @@
 import { createEmptyCard, fsrs, generatorParameters, Rating as FsrsRating } from "ts-fsrs";
-import { normalizeExamDate, parseExamDateParts } from "./examDate.ts";
+import { daysUntilDate, normalizeExamDate } from "./examDate.ts";
 import { findCatalogUnit, enumerateCatalogUnits } from "./units.ts";
 import type {
   ContentPack,
@@ -14,8 +14,6 @@ export const DEFAULT_DAILY_CAP = 100;
 export const DEFAULT_DESIRED_RETENTION = 0.9;
 const EXAM_DESIRED_RETENTION = 0.97;
 const EXAM_INTENSITY_DAYS = 30;
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
 type Scheduler = ReturnType<typeof fsrs>;
 
 function toDate(value: string | Date, field = "时间"): Date {
@@ -28,14 +26,9 @@ function toDate(value: string | Date, field = "时间"): Date {
 
 /** 距考试天数：examDate 按 UTC 零点解析，Math.ceil((exam - now)/天)；未设置返回 null；考完为负。 */
 export function daysUntilExam(now: string | Date, examDate?: string | null): number | null {
-  const normalized = normalizeExamDate(examDate);
-  if (normalized === null) return null;
-  const parts = parseExamDateParts(normalized)!;
-  const examUtc = Date.UTC(parts.year, parts.month - 1, parts.day);
-  const nowDate = toDate(now);
-  const days = Math.ceil((examUtc - nowDate.getTime()) / MS_PER_DAY);
-  // 归一化 -0，保证返回 +0
-  return days === 0 ? 0 : days;
+  // 先按原有口径校验时间，再算日期差；-0 在 daysUntilDate 里归一化为 +0
+  toDate(now);
+  return daysUntilDate(now, examDate);
 }
 
 /** 目标留存率：默认 0.9；设了 examDate 且距考试 0..30 天时线性上调到考试日 0.97；考试结束后回落到 0.9。保留 2 位小数。 */

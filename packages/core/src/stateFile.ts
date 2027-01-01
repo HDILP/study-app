@@ -1,12 +1,14 @@
-import { daysInMonth, parseExamDateParts } from "./examDate.ts";
+import { daysInMonth, isValidExamDate, parseExamDateParts } from "./examDate.ts";
 import { characterErrorUnitId } from "./units.ts";
 import type {
   CharacterError,
   ContentPack,
   LearningState,
   Rating,
+  ReviewPlan,
   ReviewRecord,
   StudySettings,
+  UnitKind,
   WalkPosition,
 } from "./types.ts";
 
@@ -36,6 +38,15 @@ const DEFAULT_SETTINGS = {
   dailyCap: 100,
   errorMarkingEnabled: true,
 } as const;
+
+/** 计划能筛的题型：内容包里的五类，错字单元由复习派生，不算进计划范围。 */
+const PLAN_UNIT_KINDS: readonly UnitKind[] = [
+  "sentence",
+  "annotation",
+  "translation",
+  "word",
+  "phrase",
+];
 
 const ISO_TIMESTAMP_PATTERN =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
@@ -179,6 +190,40 @@ function parseBoolean(value: unknown, where: string): boolean {
   return value;
 }
 
+/**
+ * 计划是后加的字段：形状不对时整体忽略，回落到「全部范围 + 无期限」，
+ * 不因为一个坏字段拒绝整份学习状态。单元键不在当前内容包里的情形留给计算时过滤。
+ */
+function parsePlan(value: unknown): ReviewPlan | undefined {
+  if (!isDict(value)) return undefined;
+  const units: string[] = [];
+  if (value.units !== undefined) {
+    if (!Array.isArray(value.units)) return undefined;
+    for (const unit of value.units) {
+      if (typeof unit !== "string" || unit.trim() === "") return undefined;
+      units.push(unit);
+    }
+  }
+  const unitKinds: UnitKind[] = [];
+  if (value.unitKinds !== undefined) {
+    if (!Array.isArray(value.unitKinds)) return undefined;
+    for (const kind of value.unitKinds) {
+      if (typeof kind !== "string" || !PLAN_UNIT_KINDS.includes(kind as UnitKind)) {
+        return undefined;
+      }
+      unitKinds.push(kind as UnitKind);
+    }
+  }
+  let deadline: string | null = null;
+  if (value.deadline !== undefined && value.deadline !== null) {
+    if (typeof value.deadline !== "string" || !isValidExamDate(value.deadline.trim())) {
+      return undefined;
+    }
+    deadline = value.deadline.trim();
+  }
+  return { units, unitKinds, deadline };
+}
+
 function normalizeSettings(raw: unknown, where: string): StudySettings {
   if (!isDict(raw)) {
     throw new LearningStateFileError(`${where} 必须是对象`);
@@ -195,7 +240,13 @@ function normalizeSettings(raw: unknown, where: string): StudySettings {
     raw.errorMarkingEnabled === undefined
       ? DEFAULT_SETTINGS.errorMarkingEnabled
       : parseBoolean(raw.errorMarkingEnabled, `${where}.errorMarkingEnabled`);
-  return { examDate, dailyCap, errorMarkingEnabled };
+  const plan = parsePlan(raw.plan);
+  return {
+    examDate,
+    dailyCap,
+    errorMarkingEnabled,
+    ...(plan !== undefined ? { plan } : {}),
+  };
 }
 
 function compareText(a: string, b: string): number {

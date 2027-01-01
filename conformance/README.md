@@ -5,7 +5,7 @@
 - `conformance/vectors/*.json`：语言中立的 JSON 测试向量，包含输入与期望结果。任何语言的客户端都可以直接读取这些文件，按下面的「向量语义」实现自己的运行器。
 - `conformance/run.mjs` + `conformance/runner.mjs`：基于 Node.js 的可执行运行器，默认加载参考实现 `packages/core` 跑完全部向量，也可以通过 `--adapter` 加载第三方适配模块。
 
-当前套件版本：**1.1.0**（向量 schema：`study-app/conformance@1`）。对应格式版本：内容包 `study-app/pack@1`、学习状态文件 `study-app/learning-state@1`、内部学习状态 `study-app/state@1`。
+当前套件版本：**1.2.0**（向量 schema：`study-app/conformance@1`）。对应格式版本：内容包 `study-app/pack@1`、学习状态文件 `study-app/learning-state@1`、内部学习状态 `study-app/state@1`。1.2.0 起学习状态向量覆盖设置里的复习计划（`settings.plan`）。
 
 ## 如何运行
 

@@ -1,7 +1,7 @@
 {
   "schema": "study-app/conformance@1",
   "suite": "learning-state",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "cases": [
     {
       "id": "learning-state/parse/valid/minimal",
@@ -2220,6 +2220,155 @@
       },
       "expect": {
         "error": true
+      }
+    },
+    {
+      "id": "learning-state/parse/valid/settings-with-plan",
+      "kind": "learning-state-parse",
+      "description": "计划随设置解析：范围、题型与期限原样读回",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [],
+          "settings": {
+            "dailyCap": 50,
+            "plan": {
+              "units": [
+                "bx1/u1"
+              ],
+              "unitKinds": [
+                "sentence"
+              ],
+              "deadline": "2026-06-07"
+            }
+          }
+        }
+      },
+      "expect": {
+        "pack": {
+          "id": "minimal",
+          "version": "1.0.0"
+        },
+        "exportedAt": "2026-12-21T00:00:00.000Z",
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [],
+          "characterErrors": []
+        },
+        "settings": {
+          "examDate": null,
+          "dailyCap": 50,
+          "errorMarkingEnabled": true,
+          "plan": {
+            "units": [
+              "bx1/u1"
+            ],
+            "unitKinds": [
+              "sentence"
+            ],
+            "deadline": "2026-06-07"
+          }
+        }
+      }
+    },
+    {
+      "id": "learning-state/parse/valid/settings-plan-dropped-when-malformed",
+      "kind": "learning-state-parse",
+      "description": "计划形状不对时整体忽略，其余设置照常补默认值",
+      "input": {
+        "file": {
+          "schema": "study-app/learning-state@1",
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "pack": {
+            "id": "minimal",
+            "version": "1.0.0"
+          },
+          "reviews": [],
+          "settings": {
+            "dailyCap": 30,
+            "plan": {
+              "units": [
+                1
+              ],
+              "deadline": "2026-02-30"
+            }
+          }
+        }
+      },
+      "expect": {
+        "pack": {
+          "id": "minimal",
+          "version": "1.0.0"
+        },
+        "exportedAt": "2026-12-21T00:00:00.000Z",
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": [],
+          "characterErrors": []
+        },
+        "settings": {
+          "examDate": null,
+          "dailyCap": 30,
+          "errorMarkingEnabled": true
+        }
+      }
+    },
+    {
+      "id": "learning-state/serialize/valid/settings-with-plan",
+      "kind": "learning-state-serialize",
+      "description": "序列化带计划的设置：缺省字段补默认值，计划原样写出",
+      "input": {
+        "state": {
+          "schema": "study-app/state@1",
+          "reviews": []
+        },
+        "pack": {
+          "id": "minimal",
+          "version": "1.0.0"
+        },
+        "options": {
+          "exportedAt": "2026-12-21T00:00:00.000Z",
+          "settings": {
+            "dailyCap": 50,
+            "plan": {
+              "units": [
+                "bx1/u1"
+              ],
+              "unitKinds": [
+                "sentence"
+              ],
+              "deadline": "2026-06-07"
+            }
+          }
+        }
+      },
+      "expect": {
+        "schema": "study-app/learning-state@1",
+        "exportedAt": "2026-12-21T00:00:00.000Z",
+        "pack": {
+          "id": "minimal",
+          "version": "1.0.0"
+        },
+        "reviews": [],
+        "settings": {
+          "examDate": null,
+          "dailyCap": 50,
+          "errorMarkingEnabled": true,
+          "plan": {
+            "units": [
+              "bx1/u1"
+            ],
+            "unitKinds": [
+              "sentence"
+            ],
+            "deadline": "2026-06-07"
+          }
+        }
       }
     }
   ]

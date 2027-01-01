@@ -30,7 +30,12 @@ export function SettingsPanel({ settings, onSave }: SettingsPanelProps) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = validateSettingsForm({ examDate, dailyCap, errorMarkingEnabled });
+    const result = validateSettingsForm({
+      examDate,
+      dailyCap,
+      errorMarkingEnabled,
+      plan: settings.plan,
+    });
     if (!result.ok) {
       setSavedSignature(null);
       setError(result.error);

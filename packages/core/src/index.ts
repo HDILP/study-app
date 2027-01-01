@@ -10,8 +10,15 @@ export {
   summarizeWork,
   unitIdFor,
 } from "./contentPack.ts";
-export { isValidExamDate, normalizeExamDate, parseExamDateParts } from "./examDate.ts";
+export {
+  daysUntilDate,
+  isValidExamDate,
+  normalizeExamDate,
+  parseExamDateParts,
+} from "./examDate.ts";
 export type { ExamDateParts } from "./examDate.ts";
+export { planProgress, planReviewScope } from "./plan.ts";
+export type { PlanProgress } from "./plan.ts";
 export {
   ReviewError,
   createEmptyState,
@@ -53,6 +60,7 @@ export type {
   Rating,
   ResolvedUnit,
   ReviewItem,
+  ReviewPlan,
   ReviewQueue,
   ReviewQueueRequest,
   ReviewRecord,
